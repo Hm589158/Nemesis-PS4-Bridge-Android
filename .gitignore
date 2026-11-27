@@ -8,5 +8,5 @@ captures/
 .kotlin/
 *.keystore
 *.jks
-!app/debug-signing/*.jks
+!app/signing/ci-debug.jks
 signing.properties

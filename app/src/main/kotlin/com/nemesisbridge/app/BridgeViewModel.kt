@@ -1,0 +1,203 @@
+package com.nemesisbridge.app
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.nemesisbridge.backup.BackupManager
+import com.nemesisbridge.backup.BackupRecord
+import com.nemesisbridge.bridge.BuildOptions
+import com.nemesisbridge.bridge.EditedSave
+import com.nemesisbridge.bridge.EditorPackage
+import com.nemesisbridge.bridge.FinalBuild
+import com.nemesisbridge.bridge.ImportKind
+import com.nemesisbridge.bridge.NemesisBridge
+import com.nemesisbridge.bridge.Ps4Analysis
+import com.nemesisbridge.common.SaveFormatException
+import com.nemesisbridge.exporter.ExportArtifact
+import com.nemesisbridge.pc.PcSaveWrapper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+data class UserMessage(val text: String, val isError: Boolean, val id: Long = System.nanoTime())
+
+data class UiState(
+    val busy: Boolean = false,
+    val analysis: Ps4Analysis? = null,
+    val sourceUris: List<Uri> = emptyList(),
+    val editorPackage: EditorPackage? = null,
+    val savedEditorFiles: Set<String> = emptySet(),
+    val edited: EditedSave? = null,
+    val build: FinalBuild? = null,
+    val savedOutputs: Set<String> = emptySet(),
+    val buildOptions: BuildOptions = BuildOptions(),
+    val backups: List<BackupRecord> = emptyList(),
+    val message: UserMessage? = null,
+    val editorUrl: String = Settings.DEFAULT_EDITOR_URL,
+    val pcUserIdHex: String = "00000000",
+    val apolloUserIdHex: String = "",
+)
+
+class BridgeViewModel(app: Application) : AndroidViewModel(app) {
+    private val TAG = "App"
+    val log = AppLog(File(app.filesDir, "logs/operations.log"))
+    private val backupManager = BackupManager(File(app.filesDir, "backups"), log)
+    private val bridge = NemesisBridge(log, backupManager)
+    private val io = SafIo(app)
+    private val settings = Settings(app)
+
+    private val _state = MutableStateFlow(
+        UiState(editorUrl = settings.editorUrl, pcUserIdHex = settings.pcUserIdHex, apolloUserIdHex = settings.apolloUserIdHex),
+    )
+    val state: StateFlow<UiState> = _state
+
+    init {
+        refreshBackups()
+        log.info(TAG, "Session started. All processing is local; this app has no internet permission.")
+    }
+
+    private fun run(action: String, block: suspend () -> Unit) {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.Default) { block() }
+            } catch (e: SaveFormatException) {
+                log.error(TAG, "$action failed: ${e.message}")
+                notify("$action: ${e.message}", true)
+            } catch (e: Exception) {
+                log.error(TAG, "$action failed unexpectedly: ${e::class.simpleName}: ${e.message}")
+                notify("$action failed: ${e.message ?: e::class.simpleName}", true)
+            } catch (e: OutOfMemoryError) {
+                log.error(TAG, "$action failed: not enough memory")
+                notify("$action failed: not enough memory", true)
+            } finally {
+                _state.update { it.copy(busy = false) }
+                refreshBackups()
+            }
+        }
+    }
+
+    private fun notify(text: String, error: Boolean = false) = _state.update { it.copy(message = UserMessage(text, error)) }
+    fun consumeMessage() = _state.update { it.copy(message = null) }
+
+    private fun refreshBackups() {
+        val list = runCatching { backupManager.list() }.getOrDefault(emptyList())
+        _state.update { it.copy(backups = list) }
+    }
+
+    // ------------------------------------------------------------------ import
+
+    fun importFile(uri: Uri) = run("Import") {
+        val f = io.read(uri)
+        val isZip = f.data.size >= 4 && f.data[0] == 'P'.code.toByte() && f.data[1] == 'K'.code.toByte() &&
+            f.data[2] == 3.toByte() && f.data[3] == 4.toByte()
+        log.info(TAG, "Importing ${f.name} (${f.data.size} bytes) as ${if (isZip) "zip" else "single file"}")
+        val analysis = bridge.importPs4(f.name, f.data, if (isZip) ImportKind.ZIP else ImportKind.SINGLE_FILE, uri.path)
+        newSession(analysis, listOf(uri))
+    }
+
+    fun importFolder(treeUri: Uri) = run("Import folder") {
+        val (name, files) = io.readTree(treeUri)
+        log.info(TAG, "Importing folder $name (${files.size} files)")
+        newSession(bridge.importPs4Folder(name, files), listOf(treeUri))
+    }
+
+    private fun newSession(analysis: Ps4Analysis, uris: List<Uri>) {
+        _state.update {
+            it.copy(analysis = analysis, sourceUris = uris, editorPackage = null, savedEditorFiles = emptySet(), edited = null, build = null, savedOutputs = emptySet())
+        }
+        notify(if (analysis.canConvert) "Save analyzed: ready for the editor" else "Save analyzed: problems found, see Save Analyzer", !analysis.canConvert)
+    }
+
+    fun resetSession() {
+        _state.update { it.copy(analysis = null, sourceUris = emptyList(), editorPackage = null, savedEditorFiles = emptySet(), edited = null, build = null, savedOutputs = emptySet()) }
+        log.info(TAG, "Session cleared (backups are kept)")
+    }
+
+    // ------------------------------------------------------------------ editor bridge
+
+    fun setPcUserId(hex: String) {
+        val clean = hex.filter { it.isLetterOrDigit() }.take(8)
+        settings.pcUserIdHex = clean
+        _state.update { it.copy(pcUserIdHex = clean, editorPackage = null, savedEditorFiles = emptySet()) }
+    }
+
+    fun setEditorUrl(url: String) {
+        settings.editorUrl = url.trim()
+        _state.update { it.copy(editorUrl = url.trim()) }
+    }
+
+    fun setApolloUserId(hex: String) {
+        val clean = hex.filter { it.isLetterOrDigit() }.take(8)
+        settings.apolloUserIdHex = clean
+        _state.update { it.copy(apolloUserIdHex = clean, buildOptions = it.buildOptions.copy(apolloUserId = clean.ifBlank { null })) }
+    }
+
+    fun prepareEditorFiles() = run("Prepare editor files") {
+        val analysis = _state.value.analysis ?: throw SaveFormatException("NO_SAVE", "Import a PS4 save first")
+        val id = PcSaveWrapper.parseUserId(_state.value.pcUserIdHex)
+            ?: throw SaveFormatException("BAD_ID", "PC user id must be up to 8 hex digits")
+        val pkg = bridge.exportForEditor(analysis, id)
+        _state.update { it.copy(editorPackage = pkg, savedEditorFiles = emptySet()) }
+        notify("Editor files ready (${pkg.pcSave.fileName})")
+    }
+
+    fun saveArtifact(artifact: ExportArtifact, target: Uri, editorFile: Boolean) = run("Save ${artifact.fileName}") {
+        io.writeVerified(target, artifact.data, _state.value.sourceUris)
+        log.success(TAG, "Saved ${artifact.fileName} (${artifact.data.size} bytes, sha256 ${artifact.sha256.take(16)}…) and verified the written copy")
+        _state.update {
+            if (editorFile) it.copy(savedEditorFiles = it.savedEditorFiles + artifact.fileName)
+            else it.copy(savedOutputs = it.savedOutputs + artifact.fileName)
+        }
+        notify("Saved ${io.displayName(target)}")
+    }
+
+    // ------------------------------------------------------------------ restore & export
+
+    fun importEdited(uri: Uri) = run("Import edited save") {
+        val analysis = _state.value.analysis ?: throw SaveFormatException("NO_SAVE", "Import the original PS4 save first")
+        val f = io.read(uri)
+        val extra = listOfNotNull(PcSaveWrapper.parseUserId(_state.value.pcUserIdHex), _state.value.editorPackage?.userId)
+        val edited = bridge.importEdited(analysis, f.name, f.data, extra)
+        _state.update { it.copy(edited = edited, build = null, savedOutputs = emptySet()) }
+        notify(
+            when {
+                edited.diff.identical -> "Edited file has no changes compared with the original"
+                edited.diff.hasStructuralChanges -> "Structural changes found: review before building"
+                else -> "${edited.diff.items.size} change(s) found"
+            },
+            edited.diff.hasStructuralChanges,
+        )
+    }
+
+    fun setBuildOptions(options: BuildOptions) = _state.update { it.copy(buildOptions = options, build = null, savedOutputs = emptySet()) }
+
+    fun buildPs4() = run("Build PS4 save") {
+        val s = _state.value
+        val analysis = s.analysis ?: throw SaveFormatException("NO_SAVE", "Import the original PS4 save first")
+        val edited = s.edited ?: throw SaveFormatException("NO_EDIT", "Import the edited save first")
+        val build = bridge.buildPs4(analysis, edited, s.buildOptions.copy(apolloUserId = s.apolloUserIdHex.ifBlank { null }))
+        _state.update { it.copy(build = build, savedOutputs = emptySet()) }
+        notify("PS4 save rebuilt and verified")
+    }
+
+    fun exportBackup(record: BackupRecord, target: Uri) = run("Export backup") {
+        val data = backupManager.load(record.id)
+        io.writeVerified(target, data)
+        log.success(TAG, "Backup ${record.id} exported (${data.size} bytes)")
+        notify("Backup exported")
+    }
+
+    fun exportLog(target: Uri) = run("Export log") {
+        io.writeVerified(target, log.exportText().toByteArray())
+        notify("Log exported")
+    }
+
+    fun clearLog() = log.clearAll()
+}
