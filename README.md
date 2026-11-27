@@ -9,6 +9,20 @@ Save Editor and back, fixing the PS4 checksum. Everything runs on the phone; the
 > **الحالة:** المحرك متحقق منه مقابل Apollo نفسه وتنفيذ مستقل ونسخة PC حقيقية (انظر [docs/TESTING.md](docs/TESTING.md)).
 > **لم يُختبر بعد على ملف `SYSTEM.DAT` حقيقي ولا على جهاز PS4.** التطبيق يرفض أي ملف لا يطابق البنية الموثقة.
 
+<p>
+<img src="docs/screenshots/01_home_empty.png" width="180" alt="Home">
+<img src="docs/screenshots/04_analyzer.png" width="180" alt="Save Analyzer">
+<img src="docs/screenshots/05_bridge.png" width="180" alt="Editor Bridge">
+<img src="docs/screenshots/06_export.png" width="180" alt="Restore and Export">
+<img src="docs/screenshots/08_home_arabic.png" width="180" alt="Arabic UI">
+</p>
+
+<sub>لقطات مولّدة من اختبارات العرض (`ScreenRenderTest`) ببيانات محرك حقيقية على ملف اصطناعي.</sub>
+
+## التنزيل
+
+من صفحة [Releases](../../releases): `NemesisPS4Bridge-<version>.apk` (Android 8.0 فما فوق) مع ملف SHA-256.
+
 ## طريقة الاستخدام
 
 1. **PS4 / Apollo:** اختر حفظ Shadow of War ← `Decrypt save file` (يعطي `SYSTEM.DAT`) أو `Export save game to Zip`. انقل الناتج للهاتف.
