@@ -12,6 +12,8 @@ import com.nemesisbridge.bridge.EditorPackage
 import com.nemesisbridge.bridge.FinalBuild
 import com.nemesisbridge.bridge.ImportKind
 import com.nemesisbridge.bridge.NemesisBridge
+import com.nemesisbridge.bridge.PcImport
+import com.nemesisbridge.bridge.PcToPs4Options
 import com.nemesisbridge.bridge.Ps4Analysis
 import com.nemesisbridge.common.SaveFormatException
 import com.nemesisbridge.exporter.ExportArtifact
@@ -45,12 +47,22 @@ data class UiState(
     val editorUrl: String = Settings.DEFAULT_EDITOR_URL,
     val pcUserIdHex: String = "00000000",
     val apolloUserIdHex: String = "",
+    // PC -> PS4 conversion
+    val pcImport: PcImport? = null,
+    val pcUseTarget: Boolean = true,
+    val pcOptions: PcToPs4Options = PcToPs4Options(),
+    val pcBuild: FinalBuild? = null,
+    val savedPcOutputs: Set<String> = emptySet(),
 )
+
+/** Which flow a saved file belongs to (for the "saved" markers). */
+enum class SaveTarget { EDITOR, PS4_OUTPUT, PC_TO_PS4 }
 
 /** User-facing explanations for the engine errors people actually hit; the English technical text stays in the log. */
 private val ERROR_TEXT: Map<String, Int> = mapOf(
     "NO_SAVE" to R.string.err_no_save,
     "NO_EDIT" to R.string.err_no_edit,
+    "NO_PC_SAVE" to R.string.err_no_pc_save,
     "BAD_ID" to R.string.err_bad_id,
     "NOT_DECRYPTED" to R.string.err_not_decrypted,
     "NO_SYSTEM_DAT" to R.string.err_no_system_dat,
@@ -66,6 +78,9 @@ private val ERROR_TEXT: Map<String, Int> = mapOf(
     "READ_FAILED" to R.string.err_read,
     "WRITE_FAILED" to R.string.err_write,
     "WRITE_VERIFY" to R.string.err_write,
+    "NOT_PC_SAVE" to R.string.err_not_pc_save,
+    "OUTPUT_MISMATCH" to R.string.err_output,
+    "OUTPUT_INVALID" to R.string.err_output,
 )
 
 class BridgeViewModel(app: Application) : AndroidViewModel(app) {
@@ -175,12 +190,15 @@ class BridgeViewModel(app: Application) : AndroidViewModel(app) {
         notify(UserMessage(R.string.msg_editor_ready, listOf(pkg.pcSave.fileName)))
     }
 
-    fun saveArtifact(artifact: ExportArtifact, target: Uri, editorFile: Boolean) = run(R.string.action_save) {
+    fun saveArtifact(artifact: ExportArtifact, target: Uri, kind: SaveTarget) = run(R.string.action_save) {
         io.writeVerified(target, artifact.data, _state.value.sourceUris)
         log.success(TAG, "Saved ${artifact.fileName} (${artifact.data.size} bytes, sha256 ${artifact.sha256.take(16)}…) and verified the written copy")
         _state.update {
-            if (editorFile) it.copy(savedEditorFiles = it.savedEditorFiles + artifact.fileName)
-            else it.copy(savedOutputs = it.savedOutputs + artifact.fileName)
+            when (kind) {
+                SaveTarget.EDITOR -> it.copy(savedEditorFiles = it.savedEditorFiles + artifact.fileName)
+                SaveTarget.PS4_OUTPUT -> it.copy(savedOutputs = it.savedOutputs + artifact.fileName)
+                SaveTarget.PC_TO_PS4 -> it.copy(savedPcOutputs = it.savedPcOutputs + artifact.fileName)
+            }
         }
         notify(UserMessage(R.string.msg_saved, listOf(io.displayName(target))))
     }
@@ -211,6 +229,30 @@ class BridgeViewModel(app: Application) : AndroidViewModel(app) {
         val build = bridge.buildPs4(analysis, edited, s.buildOptions.copy(apolloUserId = s.apolloUserIdHex.ifBlank { null }))
         _state.update { it.copy(build = build, savedOutputs = emptySet()) }
         notify(UserMessage(R.string.msg_rebuilt))
+    }
+
+    // ------------------------------------------------------------------ PC -> PS4
+
+    fun importPcSave(uri: Uri) = run(R.string.action_pc_import) {
+        val f = io.read(uri)
+        log.info(TAG, "Importing PC save ${f.name} (${f.data.size} bytes)")
+        val extra = listOfNotNull(PcSaveWrapper.parseUserId(_state.value.pcUserIdHex))
+        val pc = bridge.importPcSave(f.name, f.data, extra)
+        _state.update { it.copy(pcImport = pc, pcBuild = null, savedPcOutputs = emptySet(), sourceUris = it.sourceUris + uri) }
+        notify(if (pc.canConvert) UserMessage(R.string.msg_pc_ready) else UserMessage(R.string.msg_pc_problems, isError = true))
+    }
+
+    fun setPcUseTarget(use: Boolean) = _state.update { it.copy(pcUseTarget = use, pcBuild = null, savedPcOutputs = emptySet()) }
+
+    fun setPcOptions(options: PcToPs4Options) = _state.update { it.copy(pcOptions = options, pcBuild = null, savedPcOutputs = emptySet()) }
+
+    fun buildPcToPs4() = run(R.string.action_pc_build) {
+        val s = _state.value
+        val pc = s.pcImport ?: throw SaveFormatException("NO_PC_SAVE", "Import a PC save first")
+        val target = s.analysis?.takeIf { s.pcUseTarget && it.canConvert }
+        val build = bridge.buildPs4FromPc(pc, target, s.pcOptions.copy(apolloUserId = s.apolloUserIdHex.ifBlank { null }))
+        _state.update { it.copy(pcBuild = build, savedPcOutputs = emptySet()) }
+        notify(UserMessage(R.string.msg_pc_converted))
     }
 
     fun exportBackup(record: BackupRecord, target: Uri) = run(R.string.action_export_backup) {

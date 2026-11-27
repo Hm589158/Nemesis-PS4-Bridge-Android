@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.nemesisbridge.app.BridgeViewModel
 import com.nemesisbridge.app.R
+import com.nemesisbridge.app.SaveTarget
 import com.nemesisbridge.app.UiState
 import com.nemesisbridge.backup.BackupRecord
 import com.nemesisbridge.common.CheckStatus
@@ -117,6 +118,12 @@ fun HomeScreen(state: UiState, padding: PaddingValues, go: (Screen) -> Unit, res
                         StatusPill(text, color)
                     }
                 }
+            }
+        }
+        item {
+            SectionCard(stringResource(R.string.home_pc_title), container = MaterialTheme.colorScheme.secondaryContainer) {
+                Text(stringResource(R.string.home_pc_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                FilledTonalButton(onClick = { go(Screen.PcToPs4) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_pc_button)) }
             }
         }
         item {
@@ -282,7 +289,7 @@ fun AnalyzerScreen(state: UiState, padding: PaddingValues, go: (Screen) -> Unit)
 
 /** Holds the artifact a CreateDocument launcher is saving, so the result callback knows what to write. */
 @Composable
-private fun rememberArtifactSaver(onSave: (ExportArtifact, Uri) -> Unit): (ExportArtifact) -> Unit {
+internal fun rememberArtifactSaver(onSave: (ExportArtifact, Uri) -> Unit): (ExportArtifact) -> Unit {
     var pending by remember { mutableStateOf<ExportArtifact?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val a = pending
@@ -296,7 +303,7 @@ private fun rememberArtifactSaver(onSave: (ExportArtifact, Uri) -> Unit): (Expor
 fun BridgeScreen(state: UiState, padding: PaddingValues, vm: BridgeViewModel, go: (Screen) -> Unit) {
     val ctx = LocalContext.current
     val noBrowser = stringResource(R.string.no_browser)
-    val save = rememberArtifactSaver { a, uri -> vm.saveArtifact(a, uri, editorFile = true) }
+    val save = rememberArtifactSaver { a, uri -> vm.saveArtifact(a, uri, SaveTarget.EDITOR) }
     val a = state.analysis
     ScreenColumn(padding) {
         if (a == null) { item { EmptyState(stringResource(R.string.empty_import_first)) }; return@ScreenColumn }
@@ -361,7 +368,7 @@ fun BridgeScreen(state: UiState, padding: PaddingValues, vm: BridgeViewModel, go
 }
 
 @Composable
-private fun ArtifactRow(artifact: ExportArtifact, action: String, description: String, saved: Boolean, primary: Boolean, onSave: () -> Unit) {
+internal fun ArtifactRow(artifact: ExportArtifact, action: String, description: String, saved: Boolean, primary: Boolean, onSave: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(artifact.fileName, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
@@ -379,7 +386,7 @@ private fun ArtifactRow(artifact: ExportArtifact, action: String, description: S
 @Composable
 fun ExportScreen(state: UiState, padding: PaddingValues, vm: BridgeViewModel) {
     val pickEdited = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importEdited) }
-    val save = rememberArtifactSaver { a, uri -> vm.saveArtifact(a, uri, editorFile = false) }
+    val save = rememberArtifactSaver { a, uri -> vm.saveArtifact(a, uri, SaveTarget.PS4_OUTPUT) }
     var pendingBackup by remember { mutableStateOf<BackupRecord?>(null) }
     val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val b = pendingBackup
@@ -478,7 +485,7 @@ fun ExportScreen(state: UiState, padding: PaddingValues, vm: BridgeViewModel) {
 }
 
 @Composable
-private fun OptionSwitch(title: String, help: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun OptionSwitch(title: String, help: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)

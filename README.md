@@ -7,13 +7,15 @@
 
 An Android app that lets you edit **Middle-earth: Shadow of War** PlayStation 4 saves with the PC-only
 **Nemesis Save Editor**. It converts a save decrypted by Apollo Save Tool into the PC save format, takes the
-edited file back, and rebuilds a PS4 save with a valid checksum. All processing happens on the device.
+edited file back, and rebuilds a PS4 save with a valid checksum. It can also convert a PC save directly into a
+PS4 save. All processing happens on the device.
 
 <p>
   <img src="docs/screenshots/01_home_empty.png" width="160" alt="Home">
   <img src="docs/screenshots/04_analyzer.png" width="160" alt="Save Analyzer">
   <img src="docs/screenshots/05_bridge.png" width="160" alt="Nemesis Editor Bridge">
   <img src="docs/screenshots/06_export.png" width="160" alt="Restore and Export">
+  <img src="docs/screenshots/11_pc_to_ps4.png" width="160" alt="PC to PS4 conversion">
   <img src="docs/screenshots/10_analyzer_arabic.png" width="160" alt="Save Analyzer in Arabic">
 </p>
 
@@ -34,6 +36,10 @@ edited file back, and rebuilds a PS4 save with a valid checksum. All processing 
   explicit consent.
 - **Export** a rebuilt `SYSTEM.DAT` or a complete save-folder zip. Every output is re-analyzed before it is offered,
   and every file other than the save data, `sce_sys/param.sfo` included, is carried over byte for byte.
+- **Convert a PC save to PS4**: decrypt `<id>_ShadowOfWar.sav`, validate it with the same checks as a PS4 import,
+  and produce a `SYSTEM.DAT` with the PS4 checksum. Optionally write it into an imported PS4 save, keeping that
+  save's `param.sfo` and region and its PS4 global block (the PC global block holds PC graphics settings). The
+  output is checked to contain every slot of the PC save unchanged.
 - **Backups** of every input are written once, verified by SHA-256, and never overwritten.
 - **Logs** of every operation and result, exportable as text.
 - **Language**: Arabic when the device's primary language is Arabic, English otherwise, with right-to-left layout.
@@ -57,6 +63,11 @@ edited file back, and rebuilds a PS4 save with a valid checksum. All processing 
 | 4 | **Editor Bridge** | Create and save `00000000_ShadowOfWar.sav`, open the editor, edit, and download the result. |
 | 5 | **Restore & Export** | Import the edited file, review the changes, then *Build and verify*. Save `SYSTEM.DAT` or the full zip. |
 | 6 | PS4, Apollo Save Tool | Copy `SYSTEM.DAT` to `/data/apollo/<user>/<TITLE_ID>_<SAVE_DIR>/` and run *Import decrypted save file*. |
+
+**PC → PS4.** On **Home**, choose *Convert a PC save to PS4*, then pick the PC save. Optionally import your PS4
+save first so the result is written into it. Use *Convert and verify*, save `SYSTEM.DAT`, and import it with Apollo
+into an existing Shadow of War save on the console, as in step 6. This direction has not yet been tested on a
+console.
 
 ## How it works
 
@@ -95,8 +106,9 @@ that can be tested on its own.
 | PC encryption | Output is byte-identical to an independent reference implementation; re-encrypting a real PC save reproduces the original file exactly |
 | Parser | Real PC saves parse to the last byte and re-serialize byte for byte; 3,000 randomly corrupted files cause no crash |
 | Round trip | Without edits, the rebuilt `SYSTEM.DAT` is byte-identical to the input; with edits, only the edited chunk, derived sizes and checksum change |
+| PC → PS4 | The output equals the PC data except for the checksum field (or the global block, when the PS4 one is chosen); verified on synthetic saves and a real PC save, with the checksum confirmed by Apollo |
 | UI | Every screen is rendered with real engine results in tests, in light, dark and Arabic RTL |
-| Not yet verified | A real PS4 `SYSTEM.DAT`, acceptance by the Nemesis web editor, and loading on a console |
+| Not yet verified | A real PS4 `SYSTEM.DAT`, acceptance by the Nemesis web editor, and loading on a console (both directions) |
 
 Details and a device test report template are in [docs/TESTING.md](docs/TESTING.md).
 

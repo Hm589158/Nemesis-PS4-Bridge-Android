@@ -92,4 +92,11 @@ jobs:
               echo "Removing $a from $t"
               gh release delete-asset "$t" "$a" --yes
             done
+            # ...and the release-note lines that referred to them.
+            BODY="$RUNNER_TEMP/notes-$t.md"
+            gh release view "$t" --json body --jq .body > "$BODY"
+            if grep -q '\.sha256' "$BODY"; then
+              grep -v '\.sha256' "$BODY" > "$BODY.clean"
+              gh release edit "$t" --notes-file "$BODY.clean"
+            fi
           done

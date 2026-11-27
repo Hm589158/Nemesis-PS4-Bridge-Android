@@ -1,25 +1,21 @@
-## Nemesis PS4 Bridge 1.1.0
+## Nemesis PS4 Bridge 1.2.0
 
-Android app (Android 8.0+, targets Android 16) that converts a decrypted PS4 **Middle-earth: Shadow of War** save
-(from Apollo Save Tool) into the PC format used by Nemesis Save Editor, and rebuilds the edited result for PS4
-with the correct checksum.
+Android app (Android 8.0+, targets Android 16) for editing **Middle-earth: Shadow of War** PS4 saves with
+Nemesis Save Editor, and for converting PC saves to PS4.
 
-### What's new in 1.1.0
-- **The app follows the device language.** Arabic when the device's primary language is Arabic; English for every
-  other language (including devices where Arabic is only a secondary language). Layout switches to right-to-left
-  in Arabic.
-- Messages, verification titles, statistics, labels and error explanations are now fully localized. Technical
-  details (offsets, checksums, file names) are shown as reported by the engine.
-- Releases now ship the APK only.
+### What's new in 1.2.0
+- **PC → PS4 conversion** (Home → *Convert a PC save to PS4*): decrypts a PC save (`<id>_ShadowOfWar.sav`, or a
+  decrypted copy), validates it with the same checks as a PS4 import, and produces a `SYSTEM.DAT` with the PS4
+  checksum for Apollo's *Import decrypted save file*.
+- Optional PS4 target: write the result into an imported PS4 save, keeping its `param.sfo`, icons and region,
+  and (by default) its PS4 global block instead of the PC one, which holds PC graphics settings.
+- The output is proven to contain every slot of the PC save unchanged before it is offered.
 
 ### Status
-- Verified: PS4 checksum identical to Apollo's own engine; PC encryption identical to an independent reference;
-  lossless round trip on a real PC save and on synthetic PS4-shaped files (60 automated tests), plus a manual
-  check on a second real PC save.
-- **Not yet verified on a real PS4 save or on a console.** The app checks every file it imports and refuses to
-  convert anything that does not match the documented structure. Test with a copy of your save first.
+- Verified: PS4 checksum identical to Apollo's own engine (also on the PC → PS4 output of a real PC save);
+  PC encryption identical to an independent reference; lossless round trips; 67 automated tests.
+- **Not yet verified on a real PS4 save or on a console, in either direction.** Back up your PS4 save and test
+  with a copy first.
 
-Privacy: the app has **no internet permission**. Files are read and written only where you choose; the original
-is backed up inside the app and never overwritten.
-
-Signing: signed with the project's public CI test key (see `docs/RELEASING.md`). Installs as an update over 1.0.0.
+Privacy: the app has **no internet permission**. Signed with the project's public CI test key (see
+`docs/RELEASING.md`); installs as an update over earlier versions.

@@ -3,6 +3,7 @@ package com.nemesisbridge.app.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
@@ -45,6 +46,7 @@ enum class Screen(val label: Int, val title: Int, val icon: ImageVector) {
     Bridge(R.string.nav_bridge, R.string.title_bridge, Icons.Filled.Edit),
     Export(R.string.nav_export, R.string.title_export, Icons.AutoMirrored.Filled.Send),
     Logs(R.string.nav_logs, R.string.title_logs, Icons.AutoMirrored.Filled.List),
+    PcToPs4(R.string.nav_pc_to_ps4, R.string.title_pc_to_ps4, Icons.AutoMirrored.Filled.ArrowForward),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,7 +67,8 @@ fun NemesisApp(vm: BridgeViewModel) {
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
-            Screen.entries.filter { it != Screen.Logs }.forEach { s ->
+            // Logs (top bar) and PC -> PS4 (Home card) are reached from elsewhere: a phone bar holds five items.
+            Screen.entries.filter { it != Screen.Logs && it != Screen.PcToPs4 }.forEach { s ->
                 item(
                     selected = screen == s,
                     onClick = { screen = s },
@@ -100,6 +103,7 @@ fun NemesisApp(vm: BridgeViewModel) {
                 Screen.Bridge -> BridgeScreen(state, padding, vm, go)
                 Screen.Export -> ExportScreen(state, padding, vm)
                 Screen.Logs -> LogsScreen(vm, padding)
+                Screen.PcToPs4 -> PcToPs4Screen(state, padding, vm, go)
             }
         }
     }

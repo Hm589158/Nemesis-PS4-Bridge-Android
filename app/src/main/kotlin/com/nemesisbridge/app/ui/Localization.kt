@@ -28,6 +28,11 @@ private val CHECK_TITLES: Map<String, Int> = mapOf(
     "output" to R.string.check_output,
     "noop" to R.string.check_noop,
     "delta" to R.string.check_delta,
+    "pcreencrypt" to R.string.check_pcreencrypt,
+    "field08" to R.string.check_field08,
+    "ps4global" to R.string.check_ps4global,
+    "carried" to R.string.check_carried,
+    "container" to R.string.check_container,
 )
 
 @Composable
@@ -61,6 +66,8 @@ private val BACKUP_LABELS: Map<String, Int> = mapOf(
     "PS4 import (folder)" to R.string.backup_ps4_import,
     "Edited file from editor" to R.string.backup_edited,
     "Rebuilt PS4 SYSTEM.DAT" to R.string.backup_rebuilt,
+    "PC save import" to R.string.backup_pc_import,
+    "PS4 SYSTEM.DAT from PC save" to R.string.backup_pc_output,
 )
 
 @Composable

@@ -73,6 +73,27 @@ data class BuildOptions(
     val apolloUserId: String? = null,
 )
 
+/** A PC save imported for conversion to PS4. */
+class PcImport(
+    val sourceName: String,
+    val wasPcWrapped: Boolean,
+    val userId: Long?,
+    val plaintext: ByteArray,
+    val parsed: ParsedSave?,
+    val summary: SaveSummary?,
+    val checks: List<CheckResult>,
+    val backup: BackupRecord?,
+) {
+    val canConvert: Boolean get() = !checks.hasFailures() && parsed != null
+}
+
+data class PcToPs4Options(
+    /** With a target PS4 save: use its global block (profile/settings, incl. the PC-only PERF graphics settings). */
+    val useTargetGlobalBlock: Boolean = true,
+    /** PS4 local user id (8 hex digits) for the Apollo import path shown to the user. */
+    val apolloUserId: String? = null,
+)
+
 class FinalBuild(val result: Ps4ExportResult, val checks: List<CheckResult>, val backup: BackupRecord?)
 
 /**
@@ -152,11 +173,21 @@ class NemesisBridge(
             )
         }
 
+        val (parsed, summary) = validateStructure(data, checks)
+        if (parsed == null) return finish(bundle, backup, state, checksum, null, checks)
+        return finish(bundle, backup, state, checksum, parsed, checks, summary)
+    }
+
+    /**
+     * The structural checks shared by every import (PS4 and PC): strict parse, parser notes, lossless
+     * round trip, game build versus the PC reference, slot count and global header value.
+     */
+    private fun validateStructure(data: ByteArray, checks: MutableList<CheckResult>): Pair<ParsedSave?, SaveSummary?> {
         val parsed = try {
             ShadowOfWarParser.parse(data)
         } catch (e: SaveFormatException) {
             checks += CheckResult("structure", "Save structure", CheckStatus.FAIL, "${e.code}: ${e.message}")
-            return finish(bundle, backup, state, checksum, null, checks)
+            return null to null
         }
         checks += CheckResult(
             "structure", "Save structure", CheckStatus.PASS,
@@ -188,7 +219,7 @@ class NemesisBridge(
         if (summary.globalTag != PcReference.GLOBAL_TAG) {
             checks += CheckResult("globaltag", "Global header value", CheckStatus.WARN, "${summary.globalTag.hex32()} (PC reference: ${PcReference.GLOBAL_TAG.hex32()})")
         }
-        return finish(bundle, backup, state, checksum, parsed, checks, summary)
+        return parsed to summary
     }
 
     private fun finish(
@@ -204,6 +235,115 @@ class NemesisBridge(
             }
         }
         return Ps4Analysis(bundle, backup, state, checksum, parsed, summary, checks)
+    }
+
+    // ------------------------------------------------------------------ PC -> PS4
+
+    /**
+     * Imports a PC save (`<id>_ShadowOfWar.sav`, or decrypted SAVE data) for conversion to PS4. The input is backed
+     * up first and validated with the same structural checks as a PS4 import.
+     */
+    fun importPcSave(fileName: String, data: ByteArray, extraUserIds: List<Long> = emptyList()): PcImport {
+        val backup = backups?.create(fileName, data, "PC save import")
+        val checks = mutableListOf<CheckResult>()
+        val state = SaveDecryptorAdapter.classify(data)
+        val (plain, userId) = when (state) {
+            DataState.PcWrapped -> {
+                val candidates = listOfNotNull(PcSaveWrapper.idFromFileName(fileName)) + extraUserIds + listOf(0L)
+                val r = PcSaveWrapper.unwrap(data, candidates)
+                checks += CheckResult("pcunwrap", "PC wrapper", CheckStatus.PASS, "Decrypted with user id %08x, CRC-32 ${r.header.crc32.hex32()} verified".format(r.userId))
+                // Deterministic encryption: re-encrypting must reproduce the file exactly if nothing was lost.
+                val same = PcSaveWrapper.wrap(r.plaintext, r.userId).contentEquals(data)
+                checks += CheckResult(
+                    "pcreencrypt", "PC re-encryption", if (same) CheckStatus.PASS else CheckStatus.WARN,
+                    if (same) "Re-encrypting the decrypted data reproduces the file byte for byte"
+                    else "Re-encrypting does not reproduce the file byte for byte (padding written by another tool); the decrypted data itself is valid",
+                )
+                r.plaintext to r.userId
+            }
+            DataState.DecryptedSave -> {
+                checks += CheckResult("pcunwrap", "PC wrapper", CheckStatus.INFO, "File is already decrypted SAVE data")
+                data to null
+            }
+            else -> throw SaveFormatException(
+                "NOT_PC_SAVE",
+                "$fileName: ${state.label}. Expected a PC save (<id>_ShadowOfWar.sav) or decrypted SAVE data.",
+            )
+        }
+        val (parsed, summary) = validateStructure(plain, checks)
+        if (parsed != null) {
+            val f08 = parsed.tree.headerField08
+            if (f08 != 0L) {
+                val ps4 = runCatching { ShadowOfWarPs4Checksum.verify(plain).matches }.getOrDefault(false)
+                checks += CheckResult(
+                    "field08", "Header field 0x08", CheckStatus.INFO,
+                    "${f08.hex32()} (PC saves store 0${if (ps4) "; this value is a valid PS4 checksum, so the data was already in PS4 form" else ""}). It is replaced by the PS4 checksum.",
+                )
+            }
+        }
+        checks.forEach { logCheck(it) }
+        return PcImport(fileName, state == DataState.PcWrapped, userId, plain, parsed, summary, checks, backup)
+    }
+
+    /**
+     * Builds PS4 output from a PC save. With [target] (an analyzed PS4 save), the result goes into that save's folder
+     * (its param.sfo and other files are kept byte for byte) and, if [PcToPs4Options.useTargetGlobalBlock], the
+     * PS4 save's global block replaces the PC one. Without a target the result is a SYSTEM.DAT for Apollo's
+     * "Import decrypted save file" into an existing Shadow of War save on the console.
+     */
+    fun buildPs4FromPc(pc: PcImport, target: Ps4Analysis? = null, options: PcToPs4Options = PcToPs4Options()): FinalBuild {
+        if (!pc.canConvert) throw SaveFormatException("NOT_CONVERTIBLE", "The PC save did not pass validation")
+        if (target != null && !target.canConvert) throw SaveFormatException("NOT_CONVERTIBLE", "The target PS4 save did not pass analysis")
+        val source = pc.parsed!!.tree
+        val checks = mutableListOf<CheckResult>()
+        var tree = source
+        val replaceGlobal = target != null && options.useTargetGlobalBlock
+        if (replaceGlobal) {
+            val t = target!!.parsed!!.tree
+            tree = tree.copy(globalTag = t.globalTag, globalChunks = t.globalChunks)
+            checks += CheckResult("ps4global", "PS4 global block", CheckStatus.INFO, "Profile/settings chunks (${t.globalChunks.joinToString(",") { it.tag }}) taken from the PS4 save; all slots come from the PC save")
+        }
+        val plaintext = ShadowOfWarParser.serialize(tree)
+        val bundle = target?.bundle ?: handler.openSingleFile(KnownTitles.MAIN_FILE, plaintext)
+        val result = exporter.buildPs4(bundle, plaintext, options.apolloUserId)
+
+        val re = NemesisBridge().analyze(Ps4SaveHandler().openSingleFile(result.systemDat.fileName, result.systemDat.data))
+        if (!re.canConvert) {
+            throw SaveFormatException("OUTPUT_INVALID", "Output failed re-analysis: " + re.checks.filter { it.status == CheckStatus.FAIL }.joinToString { it.detail })
+        }
+        checks += CheckResult("output", "Output re-analysis", CheckStatus.PASS, "SYSTEM.DAT passes checksum, structure and round-trip checks")
+
+        // Prove that the game data was carried over: only the checksum field (and the global block, if
+        // replaced on purpose) may differ from the PC save.
+        val diff = SaveDiffer.diff(source, re.parsed!!.tree)
+        val unexpected = diff.items.filterNot { it.location == "header" && it.description.startsWith("Header field 0x08") }
+            .filterNot { replaceGlobal && (it.location == "global" || it.location.startsWith("global/") || (it.location == "header" && it.description.startsWith("Global tag"))) }
+        if (unexpected.isNotEmpty()) {
+            throw SaveFormatException("OUTPUT_MISMATCH", "Output differs from the PC save: " + unexpected.joinToString { "${it.location}: ${it.description}" })
+        }
+        val slotChunks = source.slots.sumOf { it.body?.chunks?.size ?: 0 }
+        checks += CheckResult(
+            "carried", "Game data carried over", CheckStatus.PASS,
+            "All ${source.slots.size} slots ($slotChunks chunks) are identical to the PC save; only " +
+                if (replaceGlobal) "the PS4 checksum and the global block differ" else "the PS4 checksum differs",
+        )
+        if (target == null) {
+            checks += CheckResult(
+                "container", "PS4 container", CheckStatus.INFO,
+                "No PS4 save selected: import SYSTEM.DAT with Apollo into an existing Shadow of War save on your console; Apollo keeps that save's own metadata",
+            )
+        }
+        val backup = backups?.create(result.systemDat.fileName, result.systemDat.data, "PS4 SYSTEM.DAT from PC save")
+        checks.forEach { logCheck(it) }
+        log.success(TAG, "PC -> PS4: ${result.systemDat.fileName} ready, checksum ${result.checksum.hex32()}")
+        return FinalBuild(result, checks, backup)
+    }
+
+    private fun logCheck(it: CheckResult) = when (it.status) {
+        CheckStatus.FAIL -> log.error(TAG, "${it.title}: ${it.detail}")
+        CheckStatus.WARN -> log.warn(TAG, "${it.title}: ${it.detail}")
+        CheckStatus.PASS -> log.success(TAG, "${it.title}: ${it.detail}")
+        CheckStatus.INFO -> log.info(TAG, "${it.title}: ${it.detail}")
     }
 
     /** Wraps the analyzed PS4 data in the PC format. Throws unless [analysis] passed every check. */

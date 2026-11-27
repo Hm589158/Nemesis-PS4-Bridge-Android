@@ -21,6 +21,7 @@ import com.nemesisbridge.app.ui.HomeScreen
 import com.nemesisbridge.app.ui.ImportScreen
 import com.nemesisbridge.app.ui.NemesisApp
 import com.nemesisbridge.app.ui.NemesisTheme
+import com.nemesisbridge.app.ui.PcToPs4Screen
 import com.nemesisbridge.bridge.ImportKind
 import com.nemesisbridge.bridge.NemesisBridge
 import com.nemesisbridge.checksum.ShadowOfWarPs4Checksum
@@ -101,6 +102,27 @@ class ScreenRenderTest {
         shot("10_analyzer_arabic") { AnalyzerScreen(fullState(), PaddingValues()) {} }
         compose.onAllNodesWithText("بنية الحفظ").assertCountEquals(2)
         compose.onNodeWithText("دورة كاملة دون فقدان").assertExists()
+    }
+
+    private fun pcState(withTarget: Boolean): UiState {
+        val bridge = NemesisBridge()
+        val pc = bridge.importPcSave("5a26db8b_ShadowOfWar.sav", PcSaveWrapper.wrap(TestData.bytes("synthetic_large.dat"), 0x5a26db8bL))
+        val target = if (withTarget) bridge.importPs4(
+            "CUSA04408-SAVEDATA00_2026-11-27_101500.zip",
+            SyntheticPs4.apolloZip(ShadowOfWarPs4Checksum.apply(TestData.bytes("synthetic_small.dat"))), ImportKind.ZIP,
+        ) else null
+        return UiState(analysis = target, pcImport = pc, pcBuild = bridge.buildPs4FromPc(pc, target))
+    }
+
+    @Test fun pc_to_ps4() {
+        shot("11_pc_to_ps4") { PcToPs4Screen(pcState(withTarget = false), PaddingValues(), vm) {} }
+        compose.onNodeWithText("Game data carried over").assertExists()
+    }
+
+    @Config(qualifiers = "ar-w411dp-h1400dp-xxhdpi")
+    @Test fun pc_to_ps4_arabic_with_target() {
+        shot("12_pc_to_ps4_ar_target") { PcToPs4Screen(pcState(withTarget = true), PaddingValues(), vm) {} }
+        compose.onNodeWithText("نقل بيانات اللعبة").assertExists()
     }
 
     @Test fun refused_save() {
