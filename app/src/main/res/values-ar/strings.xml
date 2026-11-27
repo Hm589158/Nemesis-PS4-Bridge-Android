@@ -90,4 +90,86 @@
     <string name="logs_clear">مسح</string>
     <string name="dismiss">إغلاق</string>
     <string name="no_browser">لا يوجد متصفح لفتح المحرر.</string>
+    <string name="action_import">الاستيراد</string>
+    <string name="action_import_folder">استيراد المجلد</string>
+    <string name="action_prepare">تجهيز ملفات المحرر</string>
+    <string name="action_save">الحفظ</string>
+    <string name="action_import_edited">استيراد الحفظ المعدّل</string>
+    <string name="action_build">بناء حفظ PS4</string>
+    <string name="action_export_backup">تصدير النسخة الاحتياطية</string>
+    <string name="action_export_log">تصدير السجل</string>
+    <string name="msg_failed" formatted="true">فشل %1$s: %2$s</string>
+    <string name="msg_out_of_memory" formatted="true">فشل %1$s: الذاكرة غير كافية</string>
+    <string name="msg_ready_for_editor">تم تحليل الحفظ: جاهز للمحرر</string>
+    <string name="msg_problems_found">تم تحليل الحفظ: توجد مشكلات، راجع محلل الحفظ</string>
+    <string name="msg_editor_ready" formatted="true">ملفات المحرر جاهزة (%1$s)</string>
+    <string name="msg_saved" formatted="true">تم حفظ %1$s</string>
+    <string name="msg_no_changes">لا توجد تغييرات في الملف المعدّل مقارنة بالأصل</string>
+    <string name="msg_structural">توجد تغييرات بنيوية: راجعها قبل البناء</string>
+    <string name="msg_changes_found" formatted="true">عدد التغييرات: %1$d</string>
+    <string name="msg_rebuilt">تمت إعادة بناء حفظ PS4 والتحقق منه</string>
+    <string name="msg_backup_exported">تم تصدير النسخة الاحتياطية</string>
+    <string name="msg_log_exported">تم تصدير السجل</string>
+    <string name="err_no_save">استورد حفظ PS4 أولاً</string>
+    <string name="err_no_edit">استورد الحفظ المعدّل أولاً</string>
+    <string name="err_bad_id">يجب أن يتكون معرّف مستخدم PC من 8 خانات سداسية كحد أقصى</string>
+    <string name="err_not_decrypted">الملف ما زال مشفّراً أو ليس ملف حفظ. فكّه أولاً بـ Apollo Save Tool (التفاصيل في السجل)</string>
+    <string name="err_no_system_dat">لم يُعثر على ملف بيانات الحفظ في هذا الاستيراد</string>
+    <string name="err_multiple_system_dat">يحتوي هذا الاستيراد على أكثر من حفظ؛ استورد حفظاً واحداً في كل مرة</string>
+    <string name="err_wrong_id">تعذّر فك الملف بمعرّف المستخدم المتوقع. أدخل المعرّف الموجود في اسم الملف في شاشة المحرر</string>
+    <string name="err_edited_unknown">هذا ليس ملف حفظ Shadow of War</string>
+    <string name="err_edited_structure">الحفظ المعدّل تالف أو غير صالح؛ لن يتم تصدير أي شيء</string>
+    <string name="err_structural">غيّر المحرر بنية الحفظ. فعّل «السماح بالتغييرات البنيوية» فقط إذا كنت تعرف السبب</string>
+    <string name="err_not_convertible">لم يجتز الحفظ التحقق؛ راجع محلل الحفظ</string>
+    <string name="err_overwrite">لا تتم الكتابة فوق الملف الأصلي أبداً؛ اختر اسم ملف جديداً</string>
+    <string name="err_too_large">الملف كبير جداً</string>
+    <string name="err_zip">ملف zip فارغ أو تالف</string>
+    <string name="err_read">تعذّرت قراءة الملف المحدد</string>
+    <string name="err_write">تعذّرت كتابة الملف أو التحقق منه</string>
+    <string name="check_data">بيانات الحفظ المفكوكة</string>
+    <string name="check_title">عنوان اللعبة</string>
+    <string name="check_sfo">بيانات PS4 الوصفية (param.sfo)</string>
+    <string name="check_checksum" formatted="true">الـ Checksum الخاص بـ PS4 (%1$s)</string>
+    <string name="check_structure">بنية الحفظ</string>
+    <string name="check_note">ملاحظة المحلل</string>
+    <string name="check_roundtrip">دورة كاملة دون فقدان</string>
+    <string name="check_versions">إصدار اللعبة مقابل مرجع PC</string>
+    <string name="check_slots">عدد الخانات</string>
+    <string name="check_globaltag">قيمة الترويسة العامة</string>
+    <string name="check_pcwrap">التحقق من غلاف PC</string>
+    <string name="check_pcunwrap">غلاف PC</string>
+    <string name="check_diff">التغييرات</string>
+    <string name="check_output">إعادة تحليل الناتج</string>
+    <string name="check_noop">حفظ دون تغيير</string>
+    <string name="check_delta">التغييرات المنقولة إلى PS4</string>
+    <string name="stat_level">أعلى مستوى</string>
+    <string name="stat_mirian">Mirian المكتسب</string>
+    <string name="stat_skill_points">نقاط المهارة المكتسبة</string>
+    <string name="stat_quests">المهمات المكتملة</string>
+    <string name="stat_kills">مجموع القتلى</string>
+    <string name="stat_uruks">الأوروك المقتولون</string>
+    <string name="stat_captains">القادة المقتولون</string>
+    <string name="stat_branded">القادة الموسومون</string>
+    <string name="stat_dominated">الأورك المُخضَعون</string>
+    <string name="stat_gear">المعدات المجمّعة</string>
+    <string name="stat_forts">الهجمات على الحصون</string>
+    <string name="stat_vendettas">مهمات الثأر المكتملة</string>
+    <string name="backup_ps4_import">حفظ PS4 الأصلي</string>
+    <string name="backup_edited">الملف المعدّل من المحرر</string>
+    <string name="backup_rebuilt">حفظ PS4 المعاد بناؤه</string>
+    <string name="source_single">ملف مفرد</string>
+    <string name="source_zip">ملف zip</string>
+    <string name="source_folder">مجلد</string>
+    <string name="label_data">ملف البيانات</string>
+    <string name="label_subtitle">العنوان الفرعي</string>
+    <string name="label_header08">حقل الترويسة 0x08</string>
+    <string name="label_global">الترويسة العامة</string>
+    <string name="slot_line" formatted="true">الإصدار %1$s · الكتل: %2$d · %3$s</string>
+    <string name="version_diff_line" formatted="true">%1$s: %2$s (PC %3$s)</string>
+    <string name="version_missing">مفقودة</string>
+    <string name="version_none">لا يوجد</string>
+    <string name="artifact_pc">ملف حفظ PC لـ Nemesis Save Editor</string>
+    <string name="artifact_raw">بيانات الحفظ المفكوكة دون غلاف PC</string>
+    <string name="artifact_sysdat">ملف SYSTEM.DAT مفكوك لخيار Apollo «Import decrypted save file»</string>
+    <string name="artifact_zip">مجلد الحفظ كاملاً بنفس تخطيط تصدير Apollo</string>
 </resources>

@@ -1,66 +1,139 @@
-# Nemesis PS4 Bridge (Android)
+# Nemesis PS4 Bridge
 
-تطبيق Android يحوّل حفظ **Middle-earth: Shadow of War** المفكوك من PS4 (عبر Apollo Save Tool) إلى صيغة PC التي
-يقبلها Nemesis Save Editor، ثم يعيد الملف المعدّل إلى صيغة PS4 مع إصلاح الـ checksum — محلياً على الهاتف.
+[![Android CI](https://github.com/Hm589158/Nemesis-PS4-Bridge-Android/actions/workflows/android.yml/badge.svg)](https://github.com/Hm589158/Nemesis-PS4-Bridge-Android/actions/workflows/android.yml)
+[![Latest release](https://img.shields.io/github/v/release/Hm589158/Nemesis-PS4-Bridge-Android)](https://github.com/Hm589158/Nemesis-PS4-Bridge-Android/releases/latest)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 
-*An Android app that bridges decrypted PS4 Shadow of War saves (Apollo Save Tool) to the PC format used by Nemesis
-Save Editor and back, fixing the PS4 checksum. Everything runs on the phone; the app has no internet permission.*
-
-> **الحالة:** المحرك متحقق منه مقابل Apollo نفسه وتنفيذ مستقل ونسخة PC حقيقية (انظر [docs/TESTING.md](docs/TESTING.md)).
-> **لم يُختبر بعد على ملف `SYSTEM.DAT` حقيقي ولا على جهاز PS4.** التطبيق يرفض أي ملف لا يطابق البنية الموثقة.
+An Android app that lets you edit **Middle-earth: Shadow of War** PlayStation 4 saves with the PC-only
+**Nemesis Save Editor**. It converts a save decrypted by Apollo Save Tool into the PC save format, takes the
+edited file back, and rebuilds a PS4 save with a valid checksum. All processing happens on the device.
 
 <p>
-<img src="docs/screenshots/01_home_empty.png" width="180" alt="Home">
-<img src="docs/screenshots/04_analyzer.png" width="180" alt="Save Analyzer">
-<img src="docs/screenshots/05_bridge.png" width="180" alt="Editor Bridge">
-<img src="docs/screenshots/06_export.png" width="180" alt="Restore and Export">
-<img src="docs/screenshots/08_home_arabic.png" width="180" alt="Arabic UI">
+  <img src="docs/screenshots/01_home_empty.png" width="160" alt="Home">
+  <img src="docs/screenshots/04_analyzer.png" width="160" alt="Save Analyzer">
+  <img src="docs/screenshots/05_bridge.png" width="160" alt="Nemesis Editor Bridge">
+  <img src="docs/screenshots/06_export.png" width="160" alt="Restore and Export">
+  <img src="docs/screenshots/10_analyzer_arabic.png" width="160" alt="Save Analyzer in Arabic">
 </p>
 
-<sub>لقطات مولّدة من اختبارات العرض (`ScreenRenderTest`) ببيانات محرك حقيقية على ملف اصطناعي.</sub>
+> [!IMPORTANT]
+> **Project status.** The conversion engine is verified against Apollo Save Tool's own checksum engine, an
+> independent implementation of the PC encryption, and real PC saves. It has **not yet been verified on a real
+> PS4 save or loaded on a console**. Every import is validated and anything that does not match the documented
+> format is refused. Always keep a copy of your save. See [Verification](#verification).
 
-## التنزيل
+## Features
 
-من صفحة [Releases](../../releases): `NemesisPS4Bridge-<version>.apk` (Android 8.0 فما فوق) مع ملف SHA-256.
+- **Import** a decrypted save as Apollo produces it: a single `SYSTEM.DAT`, an *Export to Zip* archive, or a folder.
+- **Analyze** the save before anything is converted: PS4 checksum, complete structural parse, lossless
+  re-serialization, game-build comparison with the PC reference, `param.sfo` metadata and lifetime statistics.
+- **Bridge to Nemesis Save Editor** by producing a PC save (`<id>_ShadowOfWar.sav`, AES-256-CBC) and a plain
+  decrypted copy, then opening the editor in the browser.
+- **Restore** the edited file: decrypt, validate, and diff it against the original. Container-level changes require
+  explicit consent.
+- **Export** a rebuilt `SYSTEM.DAT` or a complete save-folder zip. Every output is re-analyzed before it is offered,
+  and every file other than the save data, `sce_sys/param.sfo` included, is carried over byte for byte.
+- **Backups** of every input are written once, verified by SHA-256, and never overwritten.
+- **Logs** of every operation and result, exportable as text.
+- **Language**: Arabic when the device's primary language is Arabic, English otherwise, with right-to-left layout.
 
-## طريقة الاستخدام
+## Privacy and safety
 
-1. **PS4 / Apollo:** اختر حفظ Shadow of War ← `Decrypt save file` (يعطي `SYSTEM.DAT`) أو `Export save game to Zip`. انقل الناتج للهاتف.
-2. **Import Save:** اختر الملف أو الـ zip أو المجلد. تُنشأ نسخة احتياطية فوراً.
-3. **Save Analyzer:** يتحقق من الـ checksum (خوارزمية Apollo)، البنية الكاملة، round-trip، وإصدار اللعبة مقابل PC.
-4. **Nemesis Editor Bridge:** أنشئ `00000000_ShadowOfWar.sav` واحفظه، افتح المحرر، عدّل ونزّل الملف.
-5. **Restore & Export:** استورد الملف المعدّل ← راجع التغييرات ← `Build and verify` ← احفظ `SYSTEM.DAT` (أو zip كامل).
-6. **PS4:** انسخ `SYSTEM.DAT` إلى `/data/apollo/<user>/CUSA04402_<DIR>/` ثم Apollo ← `Import decrypted save file`.
+- The app requests **no internet permission**, so it cannot upload anything. Files are accessed only through the
+  system file picker.
+- Original files are never modified. Outputs are always written to new files and read back to verify them.
+- App data is excluded from cloud backup and device transfer.
+- Nemesis Save Editor is a third-party website. Only the save data is handed to it; account data in
+  `param.sfo` never is.
 
-## البنية
+## Workflow
 
-| الوحدة | المسؤولية |
+| Step | Where | What to do |
+|---|---|---|
+| 1 | PS4, Apollo Save Tool | Select the Shadow of War save, then *Decrypt save file* (`SYSTEM.DAT`) or *Export save game to Zip*. Copy the result to the phone. |
+| 2 | **Import Save** | Choose the file, zip or folder. A backup is created first. |
+| 3 | **Save Analyzer** | Every check must pass before conversion is allowed. |
+| 4 | **Editor Bridge** | Create and save `00000000_ShadowOfWar.sav`, open the editor, edit, and download the result. |
+| 5 | **Restore & Export** | Import the edited file, review the changes, then *Build and verify*. Save `SYSTEM.DAT` or the full zip. |
+| 6 | PS4, Apollo Save Tool | Copy `SYSTEM.DAT` to `/data/apollo/<user>/<TITLE_ID>_<SAVE_DIR>/` and run *Import decrypted save file*. |
+
+## How it works
+
+| Layer | PC | PS4 (after Apollo decryption) |
+|---|---|---|
+| Container | `SOM3` header + AES-256-CBC; key derived from the user ID and the CRC-32 of the data | Console PFS encryption, handled by Apollo on the console |
+| Integrity | CRC-32 in the `SOM3` header | 32-bit byte sum stored at offset `0x08` of the `SAVE` header |
+| Game data | `SAVE` v2 container: global chunks and 3 slots of `SAVE` v31 chunk streams | Same `SAVE` header (verified); identical inner layout is the working assumption, checked on every import |
+
+The account binding lives only in the container. The decrypted game data contains no account identifier, which
+was verified on a real PC save. Full findings, sources and open questions are in
+[docs/PHASE1_RESEARCH.md](docs/PHASE1_RESEARCH.md).
+
+## Architecture
+
+The conversion engine is plain Kotlin/JVM with no Android dependency. Each concern is a separate Gradle module
+that can be tested on its own.
+
+| Module | Responsibility |
 |---|---|
-| `engine/ps4-save-handler` | حاوية PS4: ملف/zip/مجلد، `param.sfo` (قراءة فقط، يُحفظ بايتاً ببايت) |
-| `engine/save-decryptor-adapter` | التعرف على مخرجات Apollo ورفض الملفات المشفّرة |
-| `engine/checksum-handler` | checksum PS4 (Apollo CUSA04402) و CRC-32 |
-| `engine/sow-parser` | بنية `SAVE` للعبة، التحليل والمقارنة (لا يعرف شيئاً عن PS4) |
-| `engine/pc-save-wrapper` | غلاف PC `SOM3` / AES-256-CBC |
-| `engine/nemesis-bridge` | تنسيق الدورة والتحقق في كل خطوة |
-| `engine/save-exporter` | إعادة بناء `SYSTEM.DAT` و zip والتحقق منها قبل الحفظ |
-| `engine/backup-manager` | نسخ احتياطية غير قابلة للكتابة فوقها مع SHA-256 |
-| `app` | واجهة Jetpack Compose / Material 3، SAF |
+| `engine/ps4-save-handler` | PS4 save container: single file, Apollo zip or folder; read-only `param.sfo` parsing |
+| `engine/save-decryptor-adapter` | Classifies inputs (decrypted, still encrypted, PC-wrapped, compressed) and rejects encrypted data with instructions |
+| `engine/checksum-handler` | PS4 checksum (Apollo `CUSA04402` algorithm) and CRC-32 |
+| `engine/sow-parser` | Strict, lossless parser for the game's `SAVE` container, analysis and structural diff. It has no PS4 knowledge. |
+| `engine/pc-save-wrapper` | PC `SOM3` / AES-256-CBC wrapper |
+| `engine/nemesis-bridge` | Orchestrates the round trip and validates every step |
+| `engine/save-exporter` | Rebuilds `SYSTEM.DAT` and zip outputs and verifies them |
+| `engine/backup-manager` | Write-once backups with SHA-256 manifests |
+| `app` | Jetpack Compose / Material 3 UI and Storage Access Framework I/O |
 
-وحدات `engine/*` هي Kotlin/JVM خالصة، تُختبر بدون Android.
+## Verification
 
-## البناء
+| Area | Evidence |
+|---|---|
+| PS4 checksum | Matches Apollo's own patch engine, built from source and run on test files and on a real save ([tools/apollo-oracle](tools/apollo-oracle)) |
+| PC encryption | Output is byte-identical to an independent reference implementation; re-encrypting a real PC save reproduces the original file exactly |
+| Parser | Real PC saves parse to the last byte and re-serialize byte for byte; 3,000 randomly corrupted files cause no crash |
+| Round trip | Without edits, the rebuilt `SYSTEM.DAT` is byte-identical to the input; with edits, only the edited chunk, derived sizes and checksum change |
+| UI | Every screen is rendered with real engine results in tests, in light, dark and Arabic RTL |
+| Not yet verified | A real PS4 `SYSTEM.DAT`, acceptance by the Nemesis web editor, and loading on a console |
+
+Details and a device test report template are in [docs/TESTING.md](docs/TESTING.md).
+
+## Building
+
+Requirements: JDK 17+ and Android SDK platform 36.
 
 ```bash
-./gradlew test :app:assembleRelease     # JDK 17+, Android SDK 36
+./gradlew test                 # engine tests
+./gradlew :app:testDebugUnitTest :app:lintRelease
+./gradlew :app:assembleRelease # app/build/outputs/apk/release/app-release.apk
 ```
 
-## الوثائق
+Tests that use a real PC save run when `SOW_PC_DUMP` points to one; see [docs/TESTING.md](docs/TESTING.md).
+Release builds are produced by GitHub Actions. Signing and release steps are in [docs/RELEASING.md](docs/RELEASING.md).
 
-- [تقرير البحث — المرحلة الأولى](docs/PHASE1_RESEARCH.md)
-- [خارطة الطريق](docs/ROADMAP.md)
-- [الاختبار](docs/TESTING.md)
-- [الإصدار والتوقيع](docs/RELEASING.md)
-- [إشعارات الأطراف الثالثة](THIRD_PARTY_NOTICES.md)
+## Installation
 
-غير تابع لـ Warner Bros. أو Monolith أو Sony أو Apollo أو مطوري Nemesis Save Editor. استخدمه على حفظك الشخصي فقط، ولا تستخدم
-الحفظ المعدّل في الأنماط الإلكترونية.
+Download `NemesisPS4Bridge-<version>.apk` from [Releases](https://github.com/Hm589158/Nemesis-PS4-Bridge-Android/releases/latest)
+and install it (Android 8.0 or later; allow installing from this source when prompted).
+
+## Documentation
+
+- [Phase 1 research report](docs/PHASE1_RESEARCH.md): formats, sources, risks (Arabic)
+- [Roadmap](docs/ROADMAP.md) (Arabic)
+- [Testing](docs/TESTING.md) (Arabic)
+- [Releasing and signing](docs/RELEASING.md) (Arabic)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+## Credits
+
+The PC encryption follows the MIT-licensed work of SystematicSkid (*shadow-of-war-save-converter*) and Marcello
+Cuoghi (*shadowofwar-save-tools*). The PS4 checksum formula comes from the Apollo Save Tool patch database by
+bucanero. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Disclaimer
+
+This project is not affiliated with or endorsed by Warner Bros. Games, Monolith Productions, Sony Interactive
+Entertainment, Apollo Save Tool, or the authors of Nemesis Save Editor. Use it only with your own saves and play
+edited saves offline.

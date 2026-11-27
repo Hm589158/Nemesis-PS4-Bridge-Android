@@ -92,4 +92,86 @@
     <string name="logs_clear">Clear</string>
     <string name="dismiss">Dismiss</string>
     <string name="no_browser">No browser found to open the editor.</string>
+    <string name="action_import">Import</string>
+    <string name="action_import_folder">Folder import</string>
+    <string name="action_prepare">Preparing editor files</string>
+    <string name="action_save">Save</string>
+    <string name="action_import_edited">Edited save import</string>
+    <string name="action_build">PS4 build</string>
+    <string name="action_export_backup">Backup export</string>
+    <string name="action_export_log">Log export</string>
+    <string name="msg_failed" formatted="true">%1$s failed: %2$s</string>
+    <string name="msg_out_of_memory" formatted="true">%1$s failed: not enough memory</string>
+    <string name="msg_ready_for_editor">Save analyzed: ready for the editor</string>
+    <string name="msg_problems_found">Save analyzed: problems found, see Save Analyzer</string>
+    <string name="msg_editor_ready" formatted="true">Editor files ready (%1$s)</string>
+    <string name="msg_saved" formatted="true">Saved %1$s</string>
+    <string name="msg_no_changes">The edited file has no changes compared with the original</string>
+    <string name="msg_structural">Structural changes found: review them before building</string>
+    <string name="msg_changes_found" formatted="true">Changes found: %1$d</string>
+    <string name="msg_rebuilt">PS4 save rebuilt and verified</string>
+    <string name="msg_backup_exported">Backup exported</string>
+    <string name="msg_log_exported">Log exported</string>
+    <string name="err_no_save">import a PS4 save first</string>
+    <string name="err_no_edit">import the edited save first</string>
+    <string name="err_bad_id">the PC user ID must be up to 8 hexadecimal digits</string>
+    <string name="err_not_decrypted">the file is still encrypted or is not a save. Decrypt it with Apollo Save Tool first (see Logs for details)</string>
+    <string name="err_no_system_dat">no save data file was found in this import</string>
+    <string name="err_multiple_system_dat">this import contains more than one save; import one save at a time</string>
+    <string name="err_wrong_id">the file could not be decrypted with the expected user ID. Enter the ID from the file name in the Editor screen</string>
+    <string name="err_edited_unknown">this is not a Shadow of War save file</string>
+    <string name="err_edited_structure">the edited save is damaged or invalid; nothing will be exported</string>
+    <string name="err_structural">the editor changed the save structure. Enable “Allow structural changes” only if you know why</string>
+    <string name="err_not_convertible">the save did not pass verification; see Save Analyzer</string>
+    <string name="err_overwrite">the original file is never overwritten; choose a new file name</string>
+    <string name="err_too_large">the file is too large</string>
+    <string name="err_zip">the zip file is empty or damaged</string>
+    <string name="err_read">the selected file could not be read</string>
+    <string name="err_write">the file could not be written or verified</string>
+    <string name="check_data">Decrypted save data</string>
+    <string name="check_title">Game title</string>
+    <string name="check_sfo">PS4 metadata (param.sfo)</string>
+    <string name="check_checksum" formatted="true">PS4 checksum (%1$s)</string>
+    <string name="check_structure">Save structure</string>
+    <string name="check_note">Parser note</string>
+    <string name="check_roundtrip">Lossless round trip</string>
+    <string name="check_versions">Game build vs PC reference</string>
+    <string name="check_slots">Slot count</string>
+    <string name="check_globaltag">Global header value</string>
+    <string name="check_pcwrap">PC wrapper round trip</string>
+    <string name="check_pcunwrap">PC wrapper</string>
+    <string name="check_diff">Changes</string>
+    <string name="check_output">Output re-analysis</string>
+    <string name="check_noop">Unchanged save</string>
+    <string name="check_delta">Changes carried to PS4</string>
+    <string name="stat_level">Highest level reached</string>
+    <string name="stat_mirian">Mirian earned</string>
+    <string name="stat_skill_points">Skill points earned</string>
+    <string name="stat_quests">Quests completed</string>
+    <string name="stat_kills">Total kills</string>
+    <string name="stat_uruks">Uruks killed</string>
+    <string name="stat_captains">Captains killed</string>
+    <string name="stat_branded">Captains branded</string>
+    <string name="stat_dominated">Orcs dominated</string>
+    <string name="stat_gear">Gear collected</string>
+    <string name="stat_forts">Fort attacks</string>
+    <string name="stat_vendettas">Vendettas completed</string>
+    <string name="backup_ps4_import">Original PS4 save</string>
+    <string name="backup_edited">Edited file from the editor</string>
+    <string name="backup_rebuilt">Rebuilt PS4 save</string>
+    <string name="source_single">single file</string>
+    <string name="source_zip">zip</string>
+    <string name="source_folder">folder</string>
+    <string name="label_data">Data file</string>
+    <string name="label_subtitle">Subtitle</string>
+    <string name="label_header08">Header field 0x08</string>
+    <string name="label_global">Global header</string>
+    <string name="slot_line" formatted="true">v%1$s · Chunks: %2$d · %3$s</string>
+    <string name="version_diff_line" formatted="true">%1$s: %2$s (PC %3$s)</string>
+    <string name="version_missing">missing</string>
+    <string name="version_none">none</string>
+    <string name="artifact_pc">PC save for Nemesis Save Editor</string>
+    <string name="artifact_raw">Decrypted save data without the PC wrapper</string>
+    <string name="artifact_sysdat">Decrypted SYSTEM.DAT for Apollo “Import decrypted save file”</string>
+    <string name="artifact_zip">Complete save folder with the same layout as the Apollo export</string>
 </resources>

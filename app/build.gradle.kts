@@ -21,8 +21,8 @@ android {
         applicationId = "com.nemesisbridge.ps4"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     signingConfigs {
@@ -64,6 +64,11 @@ android {
         compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
     }
     buildFeatures { compose = true }
+    // The language is chosen at runtime from the device language (AppLocale), so every
+    // language must stay in the base APK when distributed as an App Bundle.
+    bundle { language { enableSplit = false } }
+    // Only the two languages the app supports (AppLocale) are kept, library resources included.
+    androidResources { localeFilters += listOf("en", "ar") }
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {

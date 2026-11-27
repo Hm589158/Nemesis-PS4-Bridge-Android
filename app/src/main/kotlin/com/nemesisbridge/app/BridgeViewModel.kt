@@ -24,7 +24,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-data class UserMessage(val text: String, val isError: Boolean, val id: Long = System.nanoTime())
+/** A string resource reference used as a message argument, resolved in the UI's (localized) context. */
+data class Res(val id: Int)
+
+/** A localized message: [res] with [args]; [Res] arguments are resolved too. Engine details stay as given. */
+data class UserMessage(val res: Int, val args: List<Any> = emptyList(), val isError: Boolean = false, val id: Long = System.nanoTime())
 
 data class UiState(
     val busy: Boolean = false,
@@ -41,6 +45,27 @@ data class UiState(
     val editorUrl: String = Settings.DEFAULT_EDITOR_URL,
     val pcUserIdHex: String = "00000000",
     val apolloUserIdHex: String = "",
+)
+
+/** User-facing explanations for the engine errors people actually hit; the English technical text stays in the log. */
+private val ERROR_TEXT: Map<String, Int> = mapOf(
+    "NO_SAVE" to R.string.err_no_save,
+    "NO_EDIT" to R.string.err_no_edit,
+    "BAD_ID" to R.string.err_bad_id,
+    "NOT_DECRYPTED" to R.string.err_not_decrypted,
+    "NO_SYSTEM_DAT" to R.string.err_no_system_dat,
+    "MULTIPLE_SYSTEM_DAT" to R.string.err_multiple_system_dat,
+    "SOM3_WRONG_ID" to R.string.err_wrong_id,
+    "EDITED_UNKNOWN" to R.string.err_edited_unknown,
+    "EDITED_STRUCTURE" to R.string.err_edited_structure,
+    "STRUCTURAL_CHANGES" to R.string.err_structural,
+    "NOT_CONVERTIBLE" to R.string.err_not_convertible,
+    "OVERWRITE_REFUSED" to R.string.err_overwrite,
+    "TOO_LARGE" to R.string.err_too_large,
+    "ZIP_EMPTY" to R.string.err_zip,
+    "READ_FAILED" to R.string.err_read,
+    "WRITE_FAILED" to R.string.err_write,
+    "WRITE_VERIFY" to R.string.err_write,
 )
 
 class BridgeViewModel(app: Application) : AndroidViewModel(app) {
@@ -61,21 +86,23 @@ class BridgeViewModel(app: Application) : AndroidViewModel(app) {
         log.info(TAG, "Session started. All processing is local; this app has no internet permission.")
     }
 
-    private fun run(action: String, block: suspend () -> Unit) {
+    private fun run(action: Int, block: suspend () -> Unit) {
+        val actionName = getApplication<Application>().resources.getResourceEntryName(action)
         if (_state.value.busy) return
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.Default) { block() }
             } catch (e: SaveFormatException) {
-                log.error(TAG, "$action failed: ${e.message}")
-                notify("$action: ${e.message}", true)
+                log.error(TAG, "$actionName failed: ${e.message}")
+                val detail: Any = ERROR_TEXT[e.code]?.let { Res(it) } ?: (e.message ?: e.code)
+                notify(UserMessage(R.string.msg_failed, listOf(Res(action), detail), true))
             } catch (e: Exception) {
-                log.error(TAG, "$action failed unexpectedly: ${e::class.simpleName}: ${e.message}")
-                notify("$action failed: ${e.message ?: e::class.simpleName}", true)
+                log.error(TAG, "$actionName failed unexpectedly: ${e::class.simpleName}: ${e.message}")
+                notify(UserMessage(R.string.msg_failed, listOf(Res(action), e.message ?: e::class.simpleName.orEmpty()), true))
             } catch (e: OutOfMemoryError) {
-                log.error(TAG, "$action failed: not enough memory")
-                notify("$action failed: not enough memory", true)
+                log.error(TAG, "$actionName failed: not enough memory")
+                notify(UserMessage(R.string.msg_out_of_memory, listOf(Res(action)), true))
             } finally {
                 _state.update { it.copy(busy = false) }
                 refreshBackups()
@@ -83,7 +110,7 @@ class BridgeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun notify(text: String, error: Boolean = false) = _state.update { it.copy(message = UserMessage(text, error)) }
+    private fun notify(message: UserMessage) = _state.update { it.copy(message = message) }
     fun consumeMessage() = _state.update { it.copy(message = null) }
 
     private fun refreshBackups() {
@@ -93,7 +120,7 @@ class BridgeViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------------ import
 
-    fun importFile(uri: Uri) = run("Import") {
+    fun importFile(uri: Uri) = run(R.string.action_import) {
         val f = io.read(uri)
         val isZip = f.data.size >= 4 && f.data[0] == 'P'.code.toByte() && f.data[1] == 'K'.code.toByte() &&
             f.data[2] == 3.toByte() && f.data[3] == 4.toByte()
@@ -102,7 +129,7 @@ class BridgeViewModel(app: Application) : AndroidViewModel(app) {
         newSession(analysis, listOf(uri))
     }
 
-    fun importFolder(treeUri: Uri) = run("Import folder") {
+    fun importFolder(treeUri: Uri) = run(R.string.action_import_folder) {
         val (name, files) = io.readTree(treeUri)
         log.info(TAG, "Importing folder $name (${files.size} files)")
         newSession(bridge.importPs4Folder(name, files), listOf(treeUri))
@@ -112,7 +139,7 @@ class BridgeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(analysis = analysis, sourceUris = uris, editorPackage = null, savedEditorFiles = emptySet(), edited = null, build = null, savedOutputs = emptySet())
         }
-        notify(if (analysis.canConvert) "Save analyzed: ready for the editor" else "Save analyzed: problems found, see Save Analyzer", !analysis.canConvert)
+        notify(if (analysis.canConvert) UserMessage(R.string.msg_ready_for_editor) else UserMessage(R.string.msg_problems_found, isError = true))
     }
 
     fun resetSession() {
@@ -139,28 +166,28 @@ class BridgeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(apolloUserIdHex = clean, buildOptions = it.buildOptions.copy(apolloUserId = clean.ifBlank { null })) }
     }
 
-    fun prepareEditorFiles() = run("Prepare editor files") {
+    fun prepareEditorFiles() = run(R.string.action_prepare) {
         val analysis = _state.value.analysis ?: throw SaveFormatException("NO_SAVE", "Import a PS4 save first")
         val id = PcSaveWrapper.parseUserId(_state.value.pcUserIdHex)
             ?: throw SaveFormatException("BAD_ID", "PC user id must be up to 8 hex digits")
         val pkg = bridge.exportForEditor(analysis, id)
         _state.update { it.copy(editorPackage = pkg, savedEditorFiles = emptySet()) }
-        notify("Editor files ready (${pkg.pcSave.fileName})")
+        notify(UserMessage(R.string.msg_editor_ready, listOf(pkg.pcSave.fileName)))
     }
 
-    fun saveArtifact(artifact: ExportArtifact, target: Uri, editorFile: Boolean) = run("Save ${artifact.fileName}") {
+    fun saveArtifact(artifact: ExportArtifact, target: Uri, editorFile: Boolean) = run(R.string.action_save) {
         io.writeVerified(target, artifact.data, _state.value.sourceUris)
         log.success(TAG, "Saved ${artifact.fileName} (${artifact.data.size} bytes, sha256 ${artifact.sha256.take(16)}…) and verified the written copy")
         _state.update {
             if (editorFile) it.copy(savedEditorFiles = it.savedEditorFiles + artifact.fileName)
             else it.copy(savedOutputs = it.savedOutputs + artifact.fileName)
         }
-        notify("Saved ${io.displayName(target)}")
+        notify(UserMessage(R.string.msg_saved, listOf(io.displayName(target))))
     }
 
     // ------------------------------------------------------------------ restore & export
 
-    fun importEdited(uri: Uri) = run("Import edited save") {
+    fun importEdited(uri: Uri) = run(R.string.action_import_edited) {
         val analysis = _state.value.analysis ?: throw SaveFormatException("NO_SAVE", "Import the original PS4 save first")
         val f = io.read(uri)
         val extra = listOfNotNull(PcSaveWrapper.parseUserId(_state.value.pcUserIdHex), _state.value.editorPackage?.userId)
@@ -168,35 +195,34 @@ class BridgeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(edited = edited, build = null, savedOutputs = emptySet()) }
         notify(
             when {
-                edited.diff.identical -> "Edited file has no changes compared with the original"
-                edited.diff.hasStructuralChanges -> "Structural changes found: review before building"
-                else -> "${edited.diff.items.size} change(s) found"
+                edited.diff.identical -> UserMessage(R.string.msg_no_changes)
+                edited.diff.hasStructuralChanges -> UserMessage(R.string.msg_structural, isError = true)
+                else -> UserMessage(R.string.msg_changes_found, listOf(edited.diff.items.size))
             },
-            edited.diff.hasStructuralChanges,
         )
     }
 
     fun setBuildOptions(options: BuildOptions) = _state.update { it.copy(buildOptions = options, build = null, savedOutputs = emptySet()) }
 
-    fun buildPs4() = run("Build PS4 save") {
+    fun buildPs4() = run(R.string.action_build) {
         val s = _state.value
         val analysis = s.analysis ?: throw SaveFormatException("NO_SAVE", "Import the original PS4 save first")
         val edited = s.edited ?: throw SaveFormatException("NO_EDIT", "Import the edited save first")
         val build = bridge.buildPs4(analysis, edited, s.buildOptions.copy(apolloUserId = s.apolloUserIdHex.ifBlank { null }))
         _state.update { it.copy(build = build, savedOutputs = emptySet()) }
-        notify("PS4 save rebuilt and verified")
+        notify(UserMessage(R.string.msg_rebuilt))
     }
 
-    fun exportBackup(record: BackupRecord, target: Uri) = run("Export backup") {
+    fun exportBackup(record: BackupRecord, target: Uri) = run(R.string.action_export_backup) {
         val data = backupManager.load(record.id)
         io.writeVerified(target, data)
         log.success(TAG, "Backup ${record.id} exported (${data.size} bytes)")
-        notify("Backup exported")
+        notify(UserMessage(R.string.msg_backup_exported))
     }
 
-    fun exportLog(target: Uri) = run("Export log") {
+    fun exportLog(target: Uri) = run(R.string.action_export_log) {
         io.writeVerified(target, log.exportText().toByteArray())
-        notify("Log exported")
+        notify(UserMessage(R.string.msg_log_exported))
     }
 
     fun clearLog() = log.clearAll()

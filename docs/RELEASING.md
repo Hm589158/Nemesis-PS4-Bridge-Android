@@ -3,9 +3,10 @@
 ## إصدار جديد
 
 1. ارفع `versionCode` و `versionName` في `app/build.gradle.kts` وحدّث `docs/RELEASE_NOTES.md`.
-2. أنشئ وسماً: `git tag v1.0.1 && git push origin v1.0.1`.
+2. أنشئ وسماً: `git tag v1.1.1 && git push origin v1.1.1`،
+   أو شغّل سير العمل يدوياً (Actions → Android CI → Run workflow) مع `release_tag`.
 3. سير العمل `.github/workflows/android.yml` يشغّل كل الاختبارات و lint، يبني APK، وينشره في GitHub Releases
-   مع ملف SHA-256.
+   (ملف APK فقط؛ GitHub يعرض بصمة SHA-256 لكل ملف مرفق).
 
 ## التوقيع
 

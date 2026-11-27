@@ -8,6 +8,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
@@ -93,6 +95,13 @@ class ScreenRenderTest {
 
     @Config(qualifiers = "ar-w411dp-h1400dp-xxhdpi")
     @Test fun home_arabic() { shot("08_home_arabic") { HomeScreen(fullState(), PaddingValues(), {}, {}) } }
+
+    @Config(qualifiers = "ar-w411dp-h1400dp-xxhdpi")
+    @Test fun analyzer_arabic() {
+        shot("10_analyzer_arabic") { AnalyzerScreen(fullState(), PaddingValues()) {} }
+        compose.onAllNodesWithText("بنية الحفظ").assertCountEquals(2)
+        compose.onNodeWithText("دورة كاملة دون فقدان").assertExists()
+    }
 
     @Test fun refused_save() {
         val bad = ShadowOfWarPs4Checksum.apply(TestData.bytes("synthetic_small.dat")).also { it[300] = (it[300] + 1).toByte() }

@@ -31,10 +31,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nemesisbridge.app.BridgeViewModel
 import com.nemesisbridge.app.R
+import com.nemesisbridge.app.Res
 
 enum class Screen(val label: Int, val title: Int, val icon: ImageVector) {
     Home(R.string.nav_home, R.string.title_home, Icons.Filled.Home),
@@ -53,9 +55,11 @@ fun NemesisApp(vm: BridgeViewModel) {
     val snackbar = remember { SnackbarHostState() }
     val dismiss = stringResource(R.string.dismiss)
 
+    val context = LocalContext.current
     LaunchedEffect(state.message) {
         val m = state.message ?: return@LaunchedEffect
-        snackbar.showSnackbar(m.text, actionLabel = dismiss, duration = if (m.isError) SnackbarDuration.Long else SnackbarDuration.Short)
+        val args = m.args.map { if (it is Res) context.getString(it.id) else it }.toTypedArray()
+        snackbar.showSnackbar(context.getString(m.res, *args), actionLabel = dismiss, duration = if (m.isError) SnackbarDuration.Long else SnackbarDuration.Short)
         vm.consumeMessage()
     }
 

@@ -49,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -158,8 +159,8 @@ fun ImportScreen(state: UiState, padding: PaddingValues, vm: BridgeViewModel, go
         if (a != null) {
             item {
                 SectionCard(stringResource(R.string.import_result)) {
-                    KeyValue(stringResource(R.string.label_source), "${a.bundle.sourceName} (${a.bundle.sourceKind.name.lowercase().replace('_', ' ')})")
-                    KeyValue("Data", a.bundle.mainEntryPath, mono = true)
+                    KeyValue(stringResource(R.string.label_source), "${a.bundle.sourceName} (${sourceKindLabel(a.bundle.sourceKind)})")
+                    KeyValue(stringResource(R.string.label_data), a.bundle.mainEntryPath, mono = true)
                     a.backup?.let { KeyValue(stringResource(R.string.label_backup), it.id, mono = true) }
                     val (p, w, f) = a.checks.counts()
                     Text(stringResource(R.string.checks_summary, p, w, f), style = MaterialTheme.typography.bodyMedium)
@@ -190,7 +191,7 @@ fun AnalyzerScreen(state: UiState, padding: PaddingValues, go: (Screen) -> Unit)
                 val sfo = a.bundle.paramSfo
                 KeyValue(stringResource(R.string.label_title_id), a.bundle.titleId ?: "—", mono = true)
                 KeyValue(stringResource(R.string.label_title), sfo?.mainTitle ?: "—")
-                sfo?.subTitle?.takeIf { it.isNotBlank() }?.let { KeyValue("", it) }
+                sfo?.subTitle?.takeIf { it.isNotBlank() }?.let { KeyValue(stringResource(R.string.label_subtitle), it) }
                 KeyValue(stringResource(R.string.label_dir), a.bundle.saveDirectory ?: "—", mono = true)
                 // Shown masked: the account id is preserved, never displayed in full or sent anywhere.
                 KeyValue(stringResource(R.string.label_account), sfo?.accountIdHex?.let { it.take(4) + "…" + it.takeLast(2) } ?: "—", mono = true)
@@ -215,7 +216,8 @@ fun AnalyzerScreen(state: UiState, padding: PaddingValues, go: (Screen) -> Unit)
         if (summary.statistics.isNotEmpty()) {
             item {
                 SectionCard(stringResource(R.string.analyzer_stats)) {
-                    summary.statistics.forEach { (k, v) -> KeyValue(k.replace(Regex("([a-z])([A-Z])"), "$1 $2"), "%,d".format(v)) }
+                    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                    summary.statistics.forEach { (k, v) -> KeyValue(statName(k), String.format(locale, "%,d", v)) }
                 }
             }
         }
@@ -223,8 +225,8 @@ fun AnalyzerScreen(state: UiState, padding: PaddingValues, go: (Screen) -> Unit)
             SectionCard(stringResource(R.string.analyzer_structure)) {
                 KeyValue(stringResource(R.string.label_container), "SAVE v${summary.containerVersion}")
                 KeyValue(stringResource(R.string.label_size), formatBytes(summary.totalSize.toLong()))
-                KeyValue("Header 0x08", summary.headerField08.hex32(), mono = true)
-                KeyValue("Global", summary.globalTag.hex32(), mono = true)
+                KeyValue(stringResource(R.string.label_header08), summary.headerField08.hex32(), mono = true)
+                KeyValue(stringResource(R.string.label_global), summary.globalTag.hex32(), mono = true)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     summary.globalChunks.forEach { StatusPill("${it.tag} v${it.version} · ${formatBytes(it.payloadSize.toLong())}", MaterialTheme.colorScheme.secondary) }
                 }
@@ -237,7 +239,7 @@ fun AnalyzerScreen(state: UiState, padding: PaddingValues, go: (Screen) -> Unit)
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.analyzer_slot, slot.index + 1), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "v${slot.version ?: "-"} · ${slot.chunks.size} chunks · ${formatBytes(slot.encodedSize.toLong())}",
+                            stringResource(R.string.slot_line, "${slot.version ?: "-"}", slot.chunks.size, formatBytes(slot.encodedSize.toLong())),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -260,7 +262,14 @@ fun AnalyzerScreen(state: UiState, padding: PaddingValues, go: (Screen) -> Unit)
             item {
                 SectionCard(stringResource(R.string.analyzer_versions)) {
                     summary.versionDifferences.forEach {
-                        Text("${it.location}/${it.tag}: ${it.found ?: "missing"} (PC ${it.reference ?: "none"})", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            stringResource(
+                                R.string.version_diff_line, "${it.location}/${it.tag}",
+                                it.found?.toString() ?: stringResource(R.string.version_missing),
+                                it.reference?.toString() ?: stringResource(R.string.version_none),
+                            ),
+                            fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }
@@ -320,8 +329,8 @@ fun BridgeScreen(state: UiState, padding: PaddingValues, vm: BridgeViewModel, go
                     Button(onClick = vm::prepareEditorFiles, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.bridge_prepare)) }
                 } else {
                     CheckList(pkg.checks)
-                    ArtifactRow(pkg.pcSave, stringResource(R.string.bridge_save_pc), pkg.pcSave.fileName in state.savedEditorFiles, primary = true) { save(pkg.pcSave) }
-                    ArtifactRow(pkg.decryptedSave, stringResource(R.string.bridge_save_raw), pkg.decryptedSave.fileName in state.savedEditorFiles, primary = false) { save(pkg.decryptedSave) }
+                    ArtifactRow(pkg.pcSave, stringResource(R.string.bridge_save_pc), stringResource(R.string.artifact_pc), pkg.pcSave.fileName in state.savedEditorFiles, primary = true) { save(pkg.pcSave) }
+                    ArtifactRow(pkg.decryptedSave, stringResource(R.string.bridge_save_raw), stringResource(R.string.artifact_raw), pkg.decryptedSave.fileName in state.savedEditorFiles, primary = false) { save(pkg.decryptedSave) }
                 }
             }
         }
@@ -352,14 +361,14 @@ fun BridgeScreen(state: UiState, padding: PaddingValues, vm: BridgeViewModel, go
 }
 
 @Composable
-private fun ArtifactRow(artifact: ExportArtifact, action: String, saved: Boolean, primary: Boolean, onSave: () -> Unit) {
+private fun ArtifactRow(artifact: ExportArtifact, action: String, description: String, saved: Boolean, primary: Boolean, onSave: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(artifact.fileName, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             if (saved) Icon(Icons.Filled.CheckCircle, stringResource(R.string.saved), tint = LocalStatusColors.current.pass, modifier = Modifier.size(18.dp))
             Text(formatBytes(artifact.data.size.toLong()), style = MaterialTheme.typography.bodySmall)
         }
-        Text(artifact.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (primary) Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) { Text(action) }
         else OutlinedButton(onClick = onSave, modifier = Modifier.fillMaxWidth()) { Text(action) }
     }
@@ -403,7 +412,7 @@ fun ExportScreen(state: UiState, padding: PaddingValues, vm: BridgeViewModel) {
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 StatusPill(d.location, color)
-                                Text(d.description, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                Text(d.description, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content), modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -433,11 +442,11 @@ fun ExportScreen(state: UiState, padding: PaddingValues, vm: BridgeViewModel) {
                     SectionCard(stringResource(R.string.export_step3)) {
                         CheckList(build.checks)
                         KeyValue(stringResource(R.string.label_checksum), build.result.checksum.hex32(), mono = true)
-                        ArtifactRow(build.result.systemDat, stringResource(R.string.export_save_sysdat), build.result.systemDat.fileName in state.savedOutputs, primary = true) {
+                        ArtifactRow(build.result.systemDat, stringResource(R.string.export_save_sysdat), stringResource(R.string.artifact_sysdat), build.result.systemDat.fileName in state.savedOutputs, primary = true) {
                             save(build.result.systemDat)
                         }
                         build.result.zip?.let { z ->
-                            ArtifactRow(z, stringResource(R.string.export_save_zip), z.fileName in state.savedOutputs, primary = false) { save(z) }
+                            ArtifactRow(z, stringResource(R.string.export_save_zip), stringResource(R.string.artifact_zip), z.fileName in state.savedOutputs, primary = false) { save(z) }
                         }
                         Text(stringResource(R.string.export_ps4_steps), style = MaterialTheme.typography.bodyMedium)
                         Text(build.result.apolloImportPath, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
@@ -454,7 +463,7 @@ fun ExportScreen(state: UiState, padding: PaddingValues, vm: BridgeViewModel) {
                         Column(Modifier.weight(1f)) {
                             Text(b.originalName, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                "${b.label} · ${formatBytes(b.size)} · ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(b.createdMillis))}",
+                                "${backupLabel(b.label)} · ${formatBytes(b.size)} · ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(b.createdMillis))}",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -510,7 +519,7 @@ fun LogsScreen(vm: BridgeViewModel, padding: PaddingValues) {
                         "${DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(e.timestampMillis))} · ${e.module}",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(e.message, style = MaterialTheme.typography.bodySmall)
+                    Text(e.message, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content))
                 }
             }
         }

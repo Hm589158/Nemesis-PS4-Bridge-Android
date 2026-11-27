@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.nemesisbridge.common.CheckResult
 import com.nemesisbridge.common.CheckStatus
@@ -87,8 +88,9 @@ fun CheckRow(check: CheckResult) {
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(statusIcon(check.status), contentDescription = check.status.name, tint = statusColor(check.status), modifier = Modifier.padding(top = 2.dp).size(20.dp))
         Column(Modifier.weight(1f)) {
-            Text(check.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Text(check.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(checkTitle(check), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            // Engine details are technical English: let the paragraph take its direction from its content.
+            Text(check.detail, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
