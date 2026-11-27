@@ -13,7 +13,6 @@
     <string name="title_logs">سجل العمليات</string>
     <string name="home_hero">عدّل حفظ Middle-earth: Shadow of War الخاص بـ PS4 باستخدام Nemesis Save Editor.</string>
     <string name="home_privacy">كل شيء يعمل على هاتفك. لا يملك التطبيق صلاحية الإنترنت ولا يرفع ملفات الحفظ أبداً.</string>
-    <string name="home_workflow">خطوات العمل</string>
     <string name="step_import">استيراد الحفظ المفكوك من Apollo</string>
     <string name="step_analyze">التحقق من الـ Checksum والبنية</string>
     <string name="step_editor">إنشاء ملف PC وتعديله في Nemesis</string>
@@ -174,9 +173,6 @@
     <string name="artifact_zip">مجلد الحفظ كاملاً بنفس تخطيط تصدير Apollo</string>
     <string name="nav_pc_to_ps4">PC → PS4</string>
     <string name="title_pc_to_ps4">تحويل PC إلى PS4</string>
-    <string name="home_pc_title">لديك حفظ PC؟</string>
-    <string name="home_pc_text">حوّل ملف حفظ PC (…_ShadowOfWar.sav) مباشرة إلى حفظ PS4.</string>
-    <string name="home_pc_button">تحويل حفظ PC إلى PS4</string>
     <string name="pc_step1">1. حفظ PC</string>
     <string name="pc_step2">2. وجهة PS4</string>
     <string name="pc_step3">3. الحفظ والاستيراد على PS4</string>
@@ -207,4 +203,24 @@
     <string name="check_container">حاوية PS4</string>
     <string name="backup_pc_import">حفظ PC الأصلي</string>
     <string name="backup_pc_output">حفظ PS4 من PC</string>
+    <string name="home_choose">ماذا تريد أن تفعل؟</string>
+    <string name="mode_edit_title">تعديل حفظ PS4</string>
+    <string name="mode_edit_text">حفظ PS4 ← محرر Nemesis ← العودة إلى PS4</string>
+    <string name="mode_pc_title">تحويل حفظ PC إلى PS4</string>
+    <string name="mode_pc_text">استخدم حملتك من الحاسوب على PS4</string>
+    <string name="home_workflow_edit">خطوات تعديل حفظ PS4</string>
+    <string name="label_pc_save">حفظ PC</string>
+    <string name="open_pc_to_ps4">فتح تحويل PC إلى PS4</string>
+    <string name="checks_passed_count" formatted="true">الفحوص الناجحة: %1$d</string>
+    <string name="show_details">عرض</string>
+    <string name="hide_details">إخفاء</string>
+    <string name="verdict_ok">نجحت كل الفحوص. جاهز للمتابعة.</string>
+    <string name="verdict_warnings" formatted="true">جاهز للمتابعة. التحذيرات: %1$d. التحذيرات لا تمنع التحويل؛ اقرأها قبل المتابعة.</string>
+    <string name="verdict_blocked" formatted="true">لا يمكن المتابعة. المشكلات: %1$d. لن يتم أي تحويل حتى تُحل.</string>
+    <string name="build_older_title">هذا الحفظ من إصدار أقدم للعبة</string>
+    <string name="build_unknown_title">إصدار لعبة غير معروف</string>
+    <string name="build_older_pc">حُفظ قبل تحديثات لاحقة للعبة أضافت أقساماً من البيانات وخانات للقصة. الملف سليم ويمكن تحويله. عادةً تحدّث اللعبة الحفظ القديم عند تحميله، لكن هذا لم يُتحقق منه على PS4.</string>
+    <string name="build_older_editor">حُفظ قبل تحديثات لاحقة للعبة. محرر Nemesis مصمم للإصدار الحالي وقد لا يقرؤه بشكل صحيح.</string>
+    <string name="build_unknown_text">بعض أقسام البيانات لا تطابق أي إصدار معروف للعبة. قد لا يُحمَّل الحفظ بشكل صحيح؛ احتفظ بنسخة احتياطية.</string>
+    <string name="build_older_tip">الأضمن: حمّل هذا الحفظ مرة واحدة في آخر إصدار من اللعبة، ثم احفظ، ثم حوّل الملف الجديد.</string>
 </resources>

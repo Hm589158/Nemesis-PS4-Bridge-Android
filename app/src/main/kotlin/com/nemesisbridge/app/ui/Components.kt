@@ -1,5 +1,17 @@
 package com.nemesisbridge.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.nemesisbridge.app.R
+import com.nemesisbridge.sow.BuildAge
+import com.nemesisbridge.sow.SaveSummary
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,10 +108,74 @@ fun CheckRow(check: CheckResult) {
 }
 
 @Composable
-fun CheckList(checks: List<CheckResult>) {
-    checks.forEachIndexed { i, c ->
+fun CheckList(checks: List<CheckResult>, verdict: Boolean = true) {
+    if (verdict) VerdictBanner(checks)
+    // Problems first and always visible; passed checks fold into one row.
+    val visible = checks.filter { it.status != CheckStatus.PASS }
+    val passed = checks.filter { it.status == CheckStatus.PASS }
+    var showPassed by rememberSaveable { mutableStateOf(false) }
+    visible.forEachIndexed { i, c ->
         if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         CheckRow(c)
+    }
+    if (passed.isNotEmpty()) {
+        if (visible.isNotEmpty()) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        Row(
+            Modifier.fillMaxWidth().clickable { showPassed = !showPassed }.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(Icons.Filled.CheckCircle, null, tint = LocalStatusColors.current.pass, modifier = Modifier.size(20.dp))
+            Text(stringResource(R.string.checks_passed_count, passed.size), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(
+                stringResource(if (showPassed) R.string.hide_details else R.string.show_details),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+            )
+            Icon(if (showPassed) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = MaterialTheme.colorScheme.primary)
+        }
+        AnimatedVisibility(showPassed) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+                passed.forEach { CheckRow(it) }
+            }
+        }
+    }
+}
+
+/** One-line verdict so that warnings are not mistaken for errors. */
+@Composable
+fun VerdictBanner(checks: List<CheckResult>) {
+    val (_, warnings, failures) = checks.counts()
+    val colors = LocalStatusColors.current
+    val (status, color, text) = when {
+        failures > 0 -> Triple(CheckStatus.FAIL, colors.fail, stringResource(R.string.verdict_blocked, failures))
+        warnings > 0 -> Triple(CheckStatus.WARN, colors.warn, stringResource(R.string.verdict_warnings, warnings))
+        else -> Triple(CheckStatus.PASS, colors.pass, stringResource(R.string.verdict_ok))
+    }
+    Surface(color = color.copy(alpha = 0.14f), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(statusIcon(status), null, tint = color, modifier = Modifier.size(24.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+/** Plain-language explanation of a save written by another game version, in the app language. */
+@Composable
+fun BuildAgeNotice(summary: SaveSummary?, forEditor: Boolean) {
+    val age = summary?.buildAge ?: return
+    if (age == BuildAge.SAME) return
+    val warn = LocalStatusColors.current.warn
+    SectionCard(stringResource(if (age == BuildAge.OLDER) R.string.build_older_title else R.string.build_unknown_title), container = warn.copy(alpha = 0.10f)) {
+        Text(
+            stringResource(
+                when {
+                    age == BuildAge.NEWER_OR_UNKNOWN -> R.string.build_unknown_text
+                    forEditor -> R.string.build_older_editor
+                    else -> R.string.build_older_pc
+                },
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (age == BuildAge.OLDER) Notice(stringResource(R.string.build_older_tip), MaterialTheme.colorScheme.primary)
     }
 }
 

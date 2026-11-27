@@ -16,7 +16,7 @@ PS4 save. All processing happens on the device.
   <img src="docs/screenshots/05_bridge.png" width="160" alt="Nemesis Editor Bridge">
   <img src="docs/screenshots/06_export.png" width="160" alt="Restore and Export">
   <img src="docs/screenshots/11_pc_to_ps4.png" width="160" alt="PC to PS4 conversion">
-  <img src="docs/screenshots/10_analyzer_arabic.png" width="160" alt="Save Analyzer in Arabic">
+  <img src="docs/screenshots/10_analyzer_arabic.png" width="160" alt="PC to PS4 in Arabic, older game version">
 </p>
 
 > [!IMPORTANT]
@@ -42,6 +42,8 @@ PS4 save. All processing happens on the device.
   output is checked to contain every slot of the PC save unchanged.
 - **Backups** of every input are written once, verified by SHA-256, and never overwritten.
 - **Logs** of every operation and result, exportable as text.
+- **Clear results**: every check list starts with a one-line verdict, warnings are separated from blocking
+  problems, and saves from older game versions are explained in plain language with a safe next step.
 - **Language**: Arabic when the device's primary language is Arabic, English otherwise, with right-to-left layout.
 
 ## Privacy and safety

@@ -55,6 +55,7 @@ fun PcToPs4Screen(state: UiState, padding: PaddingValues, vm: BridgeViewModel, g
                 }
             }
         }
+        if (pc?.summary?.buildAge?.let { it != com.nemesisbridge.sow.BuildAge.SAME } == true) item { BuildAgeNotice(pc.summary, forEditor = false) }
         val summary = pc?.summary
         if (summary != null && summary.statistics.isNotEmpty()) {
             item {

@@ -8,10 +8,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nemesisbridge.app.ui.AnalyzerScreen
@@ -72,6 +75,32 @@ class ScreenRenderTest {
         if (dir != null) compose.onRoot().captureRoboImage(File(dir, "$name.png").path)
     }
 
+    /**
+     * Expands every folded "passed checks" row ("Show" / "عرض"). performScrollToNode searches the whole lazy
+     * list, so rows that are not composed yet are found too; each is scrolled into view before the click.
+     */
+    private fun expandPassed(label: String = "Show") {
+        repeat(6) {
+            try {
+                compose.onNode(hasScrollAction()).performScrollToNode(hasText(label))
+            } catch (e: AssertionError) {
+                return // no folded row left
+            }
+            compose.onAllNodesWithText(label)[0].performClick()
+            compose.waitForIdle()
+        }
+        error("passed-checks rows did not expand")
+    }
+
+    private fun scrollTo(text: String) {
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(text, substring = true))
+    }
+
+    /** Fails unless an item with exactly this text exists somewhere in the screen's scrolling list. */
+    private fun assertInList(text: String) {
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(text))
+    }
+
     @Test fun app_home_empty() {
         shot("01_home_empty") { NemesisApp(vm) }
         compose.onNodeWithText("Nemesis PS4 Bridge").assertExists()
@@ -82,13 +111,16 @@ class ScreenRenderTest {
 
     @Test fun analyzer() {
         shot("04_analyzer") { AnalyzerScreen(fullState(), PaddingValues()) {} }
-        compose.onNodeWithText("PS4 checksum (apollo-CUSA04402-add32)").assertExists()
+        compose.onNodeWithText("Passed checks: 6").assertExists()
+        expandPassed()
+        assertInList("PS4 checksum (apollo-CUSA04402-add32)")
     }
 
     @Test fun bridge() { shot("05_bridge") { BridgeScreen(fullState(), PaddingValues(), vm) {} } }
 
     @Test fun export() {
         shot("06_export") { ExportScreen(fullState(), PaddingValues(), vm) }
+        expandPassed()
         compose.onNodeWithText("Output re-analysis").assertExists()
     }
 
@@ -100,8 +132,13 @@ class ScreenRenderTest {
     @Config(qualifiers = "ar-w411dp-h1400dp-xxhdpi")
     @Test fun analyzer_arabic() {
         shot("10_analyzer_arabic") { AnalyzerScreen(fullState(), PaddingValues()) {} }
-        compose.onAllNodesWithText("بنية الحفظ").assertCountEquals(2)
+        // The folded row is on the first screen: tap it and check the result in place.
+        compose.onNodeWithText("عرض").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("إخفاء").assertExists()
         compose.onNodeWithText("دورة كاملة دون فقدان").assertExists()
+        scrollTo("الحاوية")
+        compose.onNodeWithText("الحاوية").assertExists()
     }
 
     private fun pcState(withTarget: Boolean): UiState {
@@ -116,13 +153,42 @@ class ScreenRenderTest {
 
     @Test fun pc_to_ps4() {
         shot("11_pc_to_ps4") { PcToPs4Screen(pcState(withTarget = false), PaddingValues(), vm) {} }
-        compose.onNodeWithText("Game data carried over").assertExists()
+        expandPassed()
+        assertInList("Game data carried over")
     }
 
     @Config(qualifiers = "ar-w411dp-h1400dp-xxhdpi")
     @Test fun pc_to_ps4_arabic_with_target() {
         shot("12_pc_to_ps4_ar_target") { PcToPs4Screen(pcState(withTarget = true), PaddingValues(), vm) {} }
-        compose.onNodeWithText("نقل بيانات اللعبة").assertExists()
+        expandPassed("عرض")
+        assertInList("نقل بيانات اللعبة")
+    }
+
+    /** Shaped like the user's early-version PC save: format value 0x1C2E and a single story slot. */
+    private fun olderPcState(): UiState {
+        val base = ShadowOfWarParser.parse(TestData.bytes("synthetic_large.dat")).tree
+        val older = base.copy(globalTag = 0x1C2E, slots = base.slots.take(1))
+        val bridge = NemesisBridge()
+        val pc = bridge.importPcSave("1c2ce90c_ShadowOfWar.sav", PcSaveWrapper.wrap(ShadowOfWarParser.serialize(older), 0x1c2ce90cL))
+        return UiState(pcImport = pc)
+    }
+
+    @Config(qualifiers = "ar-w411dp-h1400dp-xxhdpi")
+    @Test fun pc_to_ps4_older_build_arabic() {
+        shot("13_pc_older_ar") { PcToPs4Screen(olderPcState(), PaddingValues(), vm) {} }
+        compose.onNodeWithText("هذا الحفظ من إصدار أقدم للعبة").assertExists()
+        compose.onNodeWithText("جاهز للمتابعة", substring = true).assertExists()
+    }
+
+    @Test fun pc_to_ps4_older_build() {
+        shot("14_pc_older_en") { PcToPs4Screen(olderPcState(), PaddingValues(), vm) {} }
+        compose.onNodeWithText("This save is from an older game version").assertExists()
+    }
+
+    @Config(qualifiers = "ar-w411dp-h1400dp-xxhdpi")
+    @Test fun home_arabic_modes() {
+        shot("15_home_ar") { HomeScreen(olderPcState(), PaddingValues(), {}, {}) }
+        compose.onNodeWithText("تحويل حفظ PC إلى PS4").assertExists()
     }
 
     @Test fun refused_save() {

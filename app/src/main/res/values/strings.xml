@@ -15,7 +15,6 @@
     <string name="title_logs">Logs</string>
     <string name="home_hero">Edit your PS4 Middle-earth: Shadow of War save with Nemesis Save Editor.</string>
     <string name="home_privacy">Everything runs on this phone. The app has no internet permission and never uploads your saves.</string>
-    <string name="home_workflow">Workflow</string>
     <string name="step_import">Import the decrypted save from Apollo</string>
     <string name="step_analyze">Verify checksum and structure</string>
     <string name="step_editor">Create the PC file and edit it in Nemesis</string>
@@ -176,9 +175,6 @@
     <string name="artifact_zip">Complete save folder with the same layout as the Apollo export</string>
     <string name="nav_pc_to_ps4">PC → PS4</string>
     <string name="title_pc_to_ps4">PC to PS4</string>
-    <string name="home_pc_title">Have a PC save?</string>
-    <string name="home_pc_text">Convert a PC save (…_ShadowOfWar.sav) directly into a PS4 save.</string>
-    <string name="home_pc_button">Convert a PC save to PS4</string>
     <string name="pc_step1">1. PC save</string>
     <string name="pc_step2">2. PS4 target</string>
     <string name="pc_step3">3. Save and import on the PS4</string>
@@ -209,4 +205,24 @@
     <string name="check_container">PS4 container</string>
     <string name="backup_pc_import">Original PC save</string>
     <string name="backup_pc_output">PS4 save from PC</string>
+    <string name="home_choose">What do you want to do?</string>
+    <string name="mode_edit_title">Edit a PS4 save</string>
+    <string name="mode_edit_text">PS4 save → Nemesis Save Editor → back to PS4</string>
+    <string name="mode_pc_title">Convert a PC save to PS4</string>
+    <string name="mode_pc_text">Use your PC campaign on the PS4</string>
+    <string name="home_workflow_edit">Steps to edit a PS4 save</string>
+    <string name="label_pc_save">PC save</string>
+    <string name="open_pc_to_ps4">Open PC to PS4</string>
+    <string name="checks_passed_count" formatted="true">Passed checks: %1$d</string>
+    <string name="show_details">Show</string>
+    <string name="hide_details">Hide</string>
+    <string name="verdict_ok">All checks passed. Ready to continue.</string>
+    <string name="verdict_warnings" formatted="true">Ready to continue. Warnings: %1$d. Warnings do not block the conversion; read them before you continue.</string>
+    <string name="verdict_blocked" formatted="true">Cannot continue. Problems: %1$d. Nothing will be converted until they are fixed.</string>
+    <string name="build_older_title">This save is from an older game version</string>
+    <string name="build_unknown_title">Unrecognized game version</string>
+    <string name="build_older_pc">It was saved before later game updates, which added data sections and story slots. It is valid and can be converted. The game normally upgrades older saves when it loads them, but this has not been verified on PS4.</string>
+    <string name="build_older_editor">It was saved before later game updates. Nemesis Save Editor targets the current version and may not read it correctly.</string>
+    <string name="build_unknown_text">Some data sections do not match any known game version. The save may not load correctly; keep a backup.</string>
+    <string name="build_older_tip">Safest: load this save once in the latest game version, save again, and convert the new file.</string>
 </resources>

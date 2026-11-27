@@ -113,4 +113,20 @@ class PcToPs4Test {
         assertEquals(TestData.oracle().getValue("save_dump.sav"), ShadowOfWarPs4Checksum.stored(sys))
         assertArrayEquals(ShadowOfWarPs4Checksum.apply(plain), sys)
     }
+
+    @Test
+    fun `older-build PC save converts with an explained warning`() {
+        val base = ShadowOfWarParser.parse(TestData.bytes("synthetic_large.dat")).tree
+        val older = base.copy(globalTag = 0x1C2E, slots = base.slots.take(1))
+        val b = bridge()
+        val pc = b.importPcSave("1c2ce90c_ShadowOfWar.sav", PcSaveWrapper.wrap(ShadowOfWarParser.serialize(older), 0x1c2ce90cL))
+        assertTrue(pc.checks.joinToString("\n"), pc.canConvert)
+        val versions = pc.checks.first { it.id == "versions" }
+        assertEquals(CheckStatus.WARN, versions.status)
+        assertTrue(versions.detail, versions.detail.contains("older game version"))
+        assertEquals(CheckStatus.INFO, pc.checks.first { it.id == "slots" }.status)
+        assertEquals(CheckStatus.INFO, pc.checks.first { it.id == "globaltag" }.status)
+        assertEquals(com.nemesisbridge.sow.BuildAge.OLDER, pc.summary!!.buildAge)
+        assertTrue(ShadowOfWarPs4Checksum.verify(b.buildPs4FromPc(pc).result.systemDat.data).matches)
+    }
 }

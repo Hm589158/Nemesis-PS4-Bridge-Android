@@ -21,6 +21,7 @@ import com.nemesisbridge.pc.PcSaveWrapper
 import com.nemesisbridge.ps4.KnownTitles
 import com.nemesisbridge.ps4.Ps4SaveBundle
 import com.nemesisbridge.ps4.Ps4SaveHandler
+import com.nemesisbridge.sow.BuildAge
 import com.nemesisbridge.sow.ParsedSave
 import com.nemesisbridge.sow.PcReference
 import com.nemesisbridge.sow.SaveAnalyzer
@@ -106,6 +107,9 @@ class NemesisBridge(
 ) {
     private companion object { const val TAG = "NemesisBridge" }
 
+    /** Why a save is being validated; changes only the wording of advice. */
+    private enum class Purpose { EDITOR, PC_TO_PS4 }
+
     private val handler = Ps4SaveHandler(log)
     private val exporter = SaveExporter(log)
 
@@ -173,7 +177,7 @@ class NemesisBridge(
             )
         }
 
-        val (parsed, summary) = validateStructure(data, checks)
+        val (parsed, summary) = validateStructure(data, checks, Purpose.EDITOR)
         if (parsed == null) return finish(bundle, backup, state, checksum, null, checks)
         return finish(bundle, backup, state, checksum, parsed, checks, summary)
     }
@@ -182,7 +186,7 @@ class NemesisBridge(
      * The structural checks shared by every import (PS4 and PC): strict parse, parser notes, lossless
      * round trip, game build versus the PC reference, slot count and global header value.
      */
-    private fun validateStructure(data: ByteArray, checks: MutableList<CheckResult>): Pair<ParsedSave?, SaveSummary?> {
+    private fun validateStructure(data: ByteArray, checks: MutableList<CheckResult>, purpose: Purpose): Pair<ParsedSave?, SaveSummary?> {
         val parsed = try {
             ShadowOfWarParser.parse(data)
         } catch (e: SaveFormatException) {
@@ -204,20 +208,34 @@ class NemesisBridge(
         }
 
         val summary = SaveAnalyzer.summarize(parsed.tree, data.size)
-        checks += if (summary.versionDifferences.isEmpty()) {
-            CheckResult("versions", "Game build vs PC reference", CheckStatus.PASS, "All chunk versions match the PC reference save")
-        } else {
-            CheckResult(
+        val diffList = summary.versionDifferences.take(6).joinToString { "${it.location}/${it.tag} ${it.found ?: "missing"} (current ${it.reference ?: "none"})" }
+        checks += when (summary.buildAge) {
+            BuildAge.SAME -> CheckResult("versions", "Game build vs PC reference", CheckStatus.PASS, "All chunk versions match the current game version")
+            BuildAge.OLDER -> CheckResult(
                 "versions", "Game build vs PC reference", CheckStatus.WARN,
-                "${summary.versionDifferences.size} difference(s): " + summary.versionDifferences.take(6).joinToString { "${it.location}/${it.tag} ${it.found ?: "missing"} (PC ${it.reference ?: "none"})" } +
-                    ". Nemesis Save Editor may not read this build correctly.",
+                "Saved by an older game version: ${summary.versionDifferences.size} chunk(s) older or not present yet ($diffList). " +
+                    when (purpose) {
+                        Purpose.EDITOR -> "Nemesis Save Editor targets the current version and may not read it correctly."
+                        Purpose.PC_TO_PS4 -> "The game is expected to upgrade older saves when it loads them (not verified on PS4)."
+                    } + " Safest: load and save it once in the current game version, then import it again.",
+            )
+            BuildAge.NEWER_OR_UNKNOWN -> CheckResult(
+                "versions", "Game build vs PC reference", CheckStatus.WARN,
+                "${summary.versionDifferences.size} difference(s) that do not match a known game version ($diffList). The data may not load correctly.",
             )
         }
+        val older = summary.buildAge == BuildAge.OLDER
         if (summary.slots.size != PcReference.SLOT_COUNT) {
-            checks += CheckResult("slots", "Slot count", CheckStatus.WARN, "${summary.slots.size} slots (PC reference: ${PcReference.SLOT_COUNT})")
+            checks += CheckResult(
+                "slots", "Slot count", if (older && summary.slots.size < PcReference.SLOT_COUNT) CheckStatus.INFO else CheckStatus.WARN,
+                "${summary.slots.size} slot(s) (current version: ${PcReference.SLOT_COUNT})" + if (older) "; older versions store fewer story slots" else "",
+            )
         }
         if (summary.globalTag != PcReference.GLOBAL_TAG) {
-            checks += CheckResult("globaltag", "Global header value", CheckStatus.WARN, "${summary.globalTag.hex32()} (PC reference: ${PcReference.GLOBAL_TAG.hex32()})")
+            checks += CheckResult(
+                "globaltag", "Global header value", if (older) CheckStatus.INFO else CheckStatus.WARN,
+                "${summary.globalTag.hex32()} (current version: ${PcReference.GLOBAL_TAG.hex32()})" + if (older) "; consistent with an older game version" else "",
+            )
         }
         return parsed to summary
     }
@@ -270,7 +288,7 @@ class NemesisBridge(
                 "$fileName: ${state.label}. Expected a PC save (<id>_ShadowOfWar.sav) or decrypted SAVE data.",
             )
         }
-        val (parsed, summary) = validateStructure(plain, checks)
+        val (parsed, summary) = validateStructure(plain, checks, Purpose.PC_TO_PS4)
         if (parsed != null) {
             val f08 = parsed.tree.headerField08
             if (f08 != 0L) {

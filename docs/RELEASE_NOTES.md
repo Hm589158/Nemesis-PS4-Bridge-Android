@@ -1,19 +1,20 @@
-## Nemesis PS4 Bridge 1.2.0
+## Nemesis PS4 Bridge 1.3.0
 
 Android app (Android 8.0+, targets Android 16) for editing **Middle-earth: Shadow of War** PS4 saves with
 Nemesis Save Editor, and for converting PC saves to PS4.
 
-### What's new in 1.2.0
-- **PC → PS4 conversion** (Home → *Convert a PC save to PS4*): decrypts a PC save (`<id>_ShadowOfWar.sav`, or a
-  decrypted copy), validates it with the same checks as a PS4 import, and produces a `SYSTEM.DAT` with the PS4
-  checksum for Apollo's *Import decrypted save file*.
-- Optional PS4 target: write the result into an imported PS4 save, keeping its `param.sfo`, icons and region,
-  and (by default) its PS4 global block instead of the PC one, which holds PC graphics settings.
-- The output is proven to contain every slot of the PC save unchanged before it is offered.
+### What's new in 1.3.0
+- **Clear verdict on every check list**: "all checks passed", "ready, with warnings (warnings do not block the
+  conversion)", or "cannot continue". Passed checks are folded so that warnings and problems stand out.
+- **Saves from older game versions are recognized.** Instead of several separate technical warnings, the app
+  explains in the app language that the save comes from an earlier game version, that it can still be converted,
+  and how to get the safest result: load it once in the latest game version and save again.
+- **New Home screen**: the two tasks, *Edit a PS4 save* and *Convert a PC save to PS4*, are now the first thing
+  on Home.
 
 ### Status
-- Verified: PS4 checksum identical to Apollo's own engine (also on the PC → PS4 output of a real PC save);
-  PC encryption identical to an independent reference; lossless round trips; 67 automated tests.
+- Verified: PS4 checksum identical to Apollo's own engine; PC encryption identical to an independent reference;
+  lossless round trips; PC → PS4 output verified on real PC saves, including one from an older game version.
 - **Not yet verified on a real PS4 save or on a console, in either direction.** Back up your PS4 save and test
   with a copy first.
 

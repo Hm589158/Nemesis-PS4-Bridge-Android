@@ -35,6 +35,15 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -90,16 +99,29 @@ fun HomeScreen(state: UiState, padding: PaddingValues, go: (Screen) -> Unit, res
     )
     ScreenColumn(padding) {
         item {
-            SectionCard(null, container = MaterialTheme.colorScheme.primaryContainer) {
-                Text(stringResource(R.string.home_hero), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+                Text(stringResource(R.string.home_hero), style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.home_privacy), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Icon(Icons.Filled.Lock, null, tint = LocalStatusColors.current.pass, modifier = Modifier.size(16.dp))
+                    Text(stringResource(R.string.home_privacy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
+        item { Text(stringResource(R.string.home_choose), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 4.dp)) }
         item {
-            SectionCard(stringResource(R.string.home_workflow)) {
+            ModeCard(
+                icon = Icons.Filled.Edit, title = stringResource(R.string.mode_edit_title), subtitle = stringResource(R.string.mode_edit_text),
+                container = MaterialTheme.colorScheme.primaryContainer, content = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) { go(if (a == null) Screen.Import else Screen.Analyzer) }
+        }
+        item {
+            ModeCard(
+                icon = Icons.AutoMirrored.Filled.ArrowForward, title = stringResource(R.string.mode_pc_title), subtitle = stringResource(R.string.mode_pc_text),
+                container = MaterialTheme.colorScheme.secondaryContainer, content = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) { go(Screen.PcToPs4) }
+        }
+        item {
+            SectionCard(stringResource(R.string.home_workflow_edit)) {
                 steps.forEachIndexed { i, (label, target, st) ->
                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     val colors = LocalStatusColors.current
@@ -121,24 +143,42 @@ fun HomeScreen(state: UiState, padding: PaddingValues, go: (Screen) -> Unit, res
             }
         }
         item {
-            SectionCard(stringResource(R.string.home_pc_title), container = MaterialTheme.colorScheme.secondaryContainer) {
-                Text(stringResource(R.string.home_pc_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                FilledTonalButton(onClick = { go(Screen.PcToPs4) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_pc_button)) }
-            }
-        }
-        item {
             SectionCard(stringResource(R.string.current_session)) {
+                val pc = state.pcImport
+                if (pc != null) {
+                    KeyValue(stringResource(R.string.label_pc_save), pc.sourceName, mono = true)
+                    VerdictBanner(pc.checks)
+                    OutlinedButton(onClick = { go(Screen.PcToPs4) }) { Text(stringResource(R.string.open_pc_to_ps4)) }
+                }
                 if (a == null) {
-                    Text(stringResource(R.string.no_session), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (pc == null) Text(stringResource(R.string.no_session), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     KeyValue(stringResource(R.string.label_source), a.bundle.sourceName)
                     a.bundle.paramSfo?.mainTitle?.let { KeyValue(stringResource(R.string.label_title), it) }
                     a.bundle.titleId?.let { KeyValue(stringResource(R.string.label_title_id), it, mono = true) }
-                    val (p, w, f) = a.checks.counts()
-                    Text(stringResource(R.string.checks_summary, p, w, f), style = MaterialTheme.typography.bodyMedium)
+                    VerdictBanner(a.checks)
                     OutlinedButton(onClick = reset) { Text(stringResource(R.string.start_over)) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ModeCard(icon: ImageVector, title: String, subtitle: String, container: Color, content: Color, onClick: () -> Unit) {
+    Card(
+        onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+    ) {
+        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Surface(shape = RoundedCornerShape(16.dp), color = content.copy(alpha = 0.12f)) {
+                Icon(icon, null, tint = content, modifier = Modifier.padding(12.dp).size(28.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = content.copy(alpha = 0.85f))
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = content)
         }
     }
 }
@@ -193,6 +233,7 @@ fun AnalyzerScreen(state: UiState, padding: PaddingValues, go: (Screen) -> Unit)
             return@ScreenColumn
         }
         item { SectionCard(stringResource(R.string.analyzer_checks)) { CheckList(a.checks) } }
+        if (a.summary?.buildAge?.let { it != com.nemesisbridge.sow.BuildAge.SAME } == true) item { BuildAgeNotice(a.summary, forEditor = true) }
         item {
             SectionCard(stringResource(R.string.analyzer_metadata)) {
                 val sfo = a.bundle.paramSfo

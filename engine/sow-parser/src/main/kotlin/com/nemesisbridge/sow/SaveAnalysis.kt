@@ -14,7 +14,17 @@ data class SlotInfo(
     val chunks: List<ChunkInfo>,
 )
 
-data class VersionDifference(val location: String, val tag: String, val found: Long?, val reference: Long?)
+data class VersionDifference(val location: String, val tag: String, val found: Long?, val reference: Long?) {
+    /** The chunk is absent or has a lower version than in the reference build. */
+    val isOlder: Boolean get() = reference != null && (found == null || found < reference)
+}
+
+/**
+ * Which game build wrote a save, relative to the reference PC save (the final game version).
+ * Chunk versions only grow between builds and new builds add chunks, so a save whose differences are all
+ * "older or not present yet" was written by an earlier build. Observed on a real save with format value 0x1C2E.
+ */
+enum class BuildAge { SAME, OLDER, NEWER_OR_UNKNOWN }
 
 data class SaveSummary(
     val totalSize: Int,
@@ -26,6 +36,7 @@ data class SaveSummary(
     /** Differences against the chunk versions of the reference PC save (game build). */
     val versionDifferences: List<VersionDifference>,
     val statistics: Map<String, Long>,
+    val buildAge: BuildAge,
 )
 
 /**
@@ -76,8 +87,19 @@ object SaveAnalyzer {
             globalChunks = globals,
             slots = slots,
             versionDifferences = versionDifferences(tree),
+            buildAge = buildAge(tree),
             statistics = statistics(tree),
         )
+    }
+
+    fun buildAge(tree: SaveTree): BuildAge {
+        val diffs = versionDifferences(tree)
+        val olderTag = tree.globalTag < PcReference.GLOBAL_TAG
+        return when {
+            diffs.isEmpty() && tree.globalTag == PcReference.GLOBAL_TAG -> BuildAge.SAME
+            diffs.all { it.isOlder } && (olderTag || tree.globalTag == PcReference.GLOBAL_TAG) -> BuildAge.OLDER
+            else -> BuildAge.NEWER_OR_UNKNOWN
+        }
     }
 
     fun versionDifferences(tree: SaveTree): List<VersionDifference> {
